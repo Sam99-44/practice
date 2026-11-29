@@ -1,6 +1,7 @@
 from random import randint, choice, sample, shuffle
 from threading import Lock
 from math import isqrt
+from fractions import Fraction
 from ... import mathjax, sections
 
 TOPICS = {'Integers': [
@@ -12,6 +13,15 @@ TOPICS = {'Integers': [
     'Missing Values and Equations',
     'Solving Problems with Integers',
     'Exam-Style Calculations',
+], 'Exponents': [
+    'Writing Numbers in Exponential Form',
+    'Comparing and Ordering Powers',
+    'Laws of Exponents',
+    'Zero and Negative Exponents',
+    'Calculations with Exponents',
+    'Scientific Notation',
+    'Solving Exponential Equations',
+    'Solving Problems with Exponents',
 ]}
 
 # Each mode is a different task or mathematical method, not just different numbers.
@@ -663,8 +673,10 @@ def _build(skill, mode, level):
 def generate(level, skill, question_type=None, topic='Integers'):
     if topic not in TOPICS or skill not in TOPICS[topic]:
         raise ValueError('Unsupported Grade 9 Term 1 topic or subtopic.')
-    if level not in ('foundation','advanced') or question_type not in (None,'text','mcq'):
+    if level not in ('foundation','advanced') or question_type not in (None,'text','mcq','true_false','dropdown'):
         raise ValueError('Unsupported practice level or question type.')
+    if topic == 'Exponents':
+        return _generate_exponents(level, skill, question_type)
     mode=_mode(skill, level)
     question,instruction,value,formula,reason,steps,hint=_build(skill,mode,level)
     answer=str(value)
@@ -687,3 +699,630 @@ def generate(level, skill, question_type=None, topic='Integers'):
         private['correct_choice']='ABCDEF'[candidates.index(value)]
         kind='mcq'
     return question,instruction,kind,value,private,hint
+
+
+# Grade 9 Term 01 — Exponents. Separate teaching families, rotating per worker.
+EXPONENT_TOPICS = [
+    'Writing Numbers in Exponential Form',
+    'Comparing and Ordering Powers',
+    'Laws of Exponents',
+    'Zero and Negative Exponents',
+    'Calculations with Exponents',
+    'Scientific Notation',
+    'Solving Exponential Equations',
+    'Solving Problems with Exponents',
+]
+EXPONENT_FAMILIES = {
+    'Writing Numbers in Exponential Form': {
+        'foundation': ['find_exponent','repeated_product','factor_group','base_identification','power_of_ten'],
+        'advanced': ['hidden_power','power_of_power','square_cube','fraction_power','negative_base']},
+    'Comparing and Ordering Powers': {
+        'foundation': ['greater_value','difference_of_powers','missing_inequality','signed_square','power_compare_ten'],
+        'advanced': ['equal_rewrite','compare_cross_bases','negative_compare','power_gap','ordering_median']},
+    'Laws of Exponents': {
+        'foundation': ['product_law','quotient_law','power_of_power','product_of_powers','missing_product_exponent'],
+        'advanced': ['mixed_exponents','missing_quotient_exponent','nested_power','distributive_product','cancel_expression']},
+    'Zero and Negative Exponents': {
+        'foundation': ['zero_power','negative_one','negative_two','reciprocal_base','zero_in_expression'],
+        'advanced': ['negative_law_combo','negative_fraction','negative_power_of_power','inverse_ratio','missing_negative_exponent']},
+    'Calculations with Exponents': {
+        'foundation': ['square_plus_cube','power_multiply','power_divide','zero_then_add','signed_bracket'],
+        'advanced': ['combined_bodmas','root_and_exponent','fraction_power_mix','negative_exponent_mix','nested_laws']},
+    'Scientific Notation': {
+        'foundation': ['integer_exponent','decimal_exponent','expand_power','digit_shift','count_zeros'],
+        'advanced': ['scientific_multiply','scientific_divide','scientific_compare','scientific_convert','standardise_coefficient']},
+    'Solving Problems with Exponents': {
+        'foundation': ['doubling_cells','square_tiles','cube_boxes','tenfold_savings','powers_of_two_seats'],
+        'advanced': ['growth_reverse','network_nodes','warehouse_cartons','bacteria_two_stage','scientific_distance']},
+}
+# Additional ATP/textbook-inspired *reasoning families*, rather than copied questions.
+EXPONENT_FAMILIES['Laws of Exponents']['foundation'] += [
+    'power_of_product_three', 'zero_sum_law', 'combined_product_quotient']
+EXPONENT_FAMILIES['Laws of Exponents']['advanced'] += [
+    'negative_base_power', 'missing_three_laws', 'fraction_ratio_powers']
+EXPONENT_FAMILIES['Zero and Negative Exponents']['foundation'] += [
+    'fraction_repeated', 'sum_negative_powers', 'bracket_negative_power']
+EXPONENT_FAMILIES['Zero and Negative Exponents']['advanced'] += [
+    'negative_fraction_product', 'negative_sum_two_bases', 'reciprocal_double_inverse',
+    'correct_statement_count']
+EXPONENT_FAMILIES['Scientific Notation']['foundation'] += [
+    'decimal_shift_exponent', 'coefficient_normalisation']
+EXPONENT_FAMILIES['Scientific Notation']['advanced'] += [
+    'valid_scientific_count', 'small_decimal_scientific', 'scientific_negative_combine']
+EXPONENT_FAMILIES['Calculations with Exponents']['foundation'] += [
+    'negative_reciprocal_sum', 'zero_plus_positive']
+EXPONENT_FAMILIES['Calculations with Exponents']['advanced'] += [
+    'signed_exponent_chain', 'negative_exponent_fraction_sum']
+EXPONENT_FAMILIES['Solving Exponential Equations'] = {
+    'foundation': [
+        'same_base_direct', 'power_of_ten_equation', 'square_base_rewrite',
+        'negative_exponent_equation', 'table_lookup_exponent',
+        'missing_exponent_offset', 'reciprocal_equation'],
+    'advanced': [
+        'shifted_negative_exponent', 'two_sided_exponents',
+        'convert_power_base', 'double_exponent_offset',
+        'difference_of_exponents', 'nested_power_equation',
+        'exponent_from_product', 'negative_power_equation'],
+}
+_exp_lock = Lock()
+_exp_decks = {}
+
+
+def _exp_mode(skill, level):
+    key = (skill, level)
+    with _exp_lock:
+        if not _exp_decks.get(key):
+            deck = list(EXPONENT_FAMILIES[skill][level]); shuffle(deck)
+            _exp_decks[key] = deck
+        return _exp_decks[key].pop()
+
+
+def _exp_tex(value):
+    if isinstance(value, Fraction) and value.denominator != 1:
+        return rf'\dfrac{{{value.numerator}}}{{{value.denominator}}}'
+    return str(int(value))
+
+
+def _exp_question(skill, mode, level):
+    advanced = level == 'advanced'
+    b = randint(2, 5)
+    n = randint(2, 4)
+    m = randint(2, 4)
+    k = randint(2, 4)
+    instruction = 'Without using a calculator, calculate:'
+    rule = 'None.'
+    hint = 'Identify the base and the exponent, then apply the relevant exponent rule.'
+
+    def out(q, value, reason, steps, formula=None, prompt=None, clue=None):
+        value = Fraction(value)
+        return (q, prompt or instruction, value, formula or rule, reason, steps, clue or hint)
+
+    def steps1(label, *pairs):
+        parts = [label]
+        for item in pairs: parts.append(mathjax(item))
+        return parts
+
+    # Fresh problem types from the supplied Grade 9 exponential-law exercises.
+    if skill == 'Solving Exponential Equations':
+        instruction = 'Find the value of x:'
+        if mode in ('same_base_direct', 'table_lookup_exponent'):
+            q = rf'{b}^x={b**n}'
+            v = n
+            return out(q,v,'Rewrite the right-hand side as a power of the same base.',steps1('Identify the repeated factor.',rf'{b**n}={b}^{n}',rf'{b}^x={b}^{n}',rf'x={n}'),r'a^m=a^n\Rightarrow m=n\quad(a>0,\ a\ne1)',instruction)
+        if mode == 'power_of_ten_equation':
+            q=rf'10^x={10**n}'
+            return out(q,n,'Count the zeros to determine the exponent of ten.',steps1('Express the number as a power of ten.',rf'{10**n}=10^{n}',rf'x={n}'),r'10^n=1\text{ followed by }n\text{ zeros}',instruction)
+        if mode == 'square_base_rewrite':
+            q=rf'{b*b}^x={b}^{2*n}'
+            return out(q,n,'Write the square base as a power of the smaller base.',steps1('Use the same base on both sides.',rf'({b}^2)^x={b}^{2*n}',rf'{b}^{{2x}}={b}^{2*n}',rf'2x={2*n}\Rightarrow x={n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'negative_exponent_equation':
+            q=rf'{b}^x=\dfrac{{1}}{{{b**n}}}'
+            return out(q,-n,'A reciprocal of a power has a negative exponent.',steps1('Convert the fraction.',rf'\dfrac{{1}}{{{b**n}}}={b}^{{-{n}}}',rf'x=-{n}'),r'a^{-n}=\dfrac{1}{a^n}',instruction)
+        if mode == 'missing_exponent_offset':
+            delta=randint(1,4); q=rf'{b}^{{x+{delta}}}={b}^{n+delta}'
+            return out(q,n,'Equal positive bases imply equal exponents.',steps1('Compare the exponents.',rf'x+{delta}={n+delta}',rf'x={n+delta}-{delta}={n}'),r'a^u=a^v\Rightarrow u=v',instruction)
+        if mode == 'reciprocal_equation':
+            q=rf'\left(\dfrac{{1}}{{{b}}}\right)^x=\dfrac{{1}}{{{b**n}}}'
+            return out(q,n,'Both sides are powers of the same fraction.',steps1('Rewrite the right-hand fraction.',rf'\dfrac{{1}}{{{b**n}}}=\left(\dfrac{{1}}{{{b}}}\right)^{n}',rf'x={n}'),r'(1/a)^n=1/a^n',instruction)
+        if mode == 'shifted_negative_exponent':
+            offset=randint(1,4); q=rf'{b}^{{x+{offset}}}=\dfrac{{1}}{{{b**n}}}'
+            v=-n-offset
+            return out(q,v,'Write the reciprocal as a negative power, then solve the exponent equation.',steps1('Rewrite with a common base.',rf'{b}^{{x+{offset}}}={b}^{{-{n}}}',rf'x+{offset}=-{n}',rf'x=-{n}-{offset}={v}'),r'a^{-n}=\dfrac1{a^n}',instruction)
+        if mode == 'two_sided_exponents':
+            delta=randint(1,4); constant=randint(1,4)
+            q=rf'{b}^{{2x+{delta}}}={b}^{{x+{delta+n}}}'
+            return out(q,n,'Match the exponents, then solve the resulting linear equation.',steps1('Equate exponents.',rf'2x+{delta}=x+{delta+n}',rf'2x-x={delta+n}-{delta}',rf'x={n}'),r'a^u=a^v\Rightarrow u=v',instruction)
+        if mode == 'convert_power_base':
+            q=rf'{b}^{{x+{m}}}=({b}^{n})^2'
+            v=2*n-m
+            return out(q,v,'Use the power-of-a-power law first.',steps1('Rewrite the right side.',rf'({b}^{n})^2={b}^{2*n}',rf'x+{m}={2*n}',rf'x={2*n}-{m}={v}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'double_exponent_offset':
+            offset=randint(1,3); q=rf'({b}^2)^{{x+{offset}}}={b}^{2*(n+offset)}'
+            return out(q,n,'Expand the exponent on the left and compare the powers.',steps1('Apply the power-of-a-power law.',rf'{b}^{{2(x+{offset})}}={b}^{2*(n+offset)}',rf'2(x+{offset})={2*(n+offset)}',rf'x={n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'difference_of_exponents':
+            q=rf'\dfrac{{{b}^x}}{{{b}^{m}}}={b}^{n}'
+            v=n+m
+            return out(q,v,'Subtract exponents when dividing equal bases.',steps1('Apply the quotient law.',rf'{b}^{{x-{m}}}={b}^{n}',rf'x-{m}={n}',rf'x={n+m}'),r'a^m\div a^n=a^{m-n}',instruction)
+        if mode == 'nested_power_equation':
+            q=rf'({b}^{{x-{m}}})^2={b}^{2*n}'
+            v=n+m
+            return out(q,v,'Multiply exponents outside and inside brackets.',steps1('Expand the outer power.',rf'{b}^{{2(x-{m})}}={b}^{2*n}',rf'2(x-{m})={2*n}',rf'x={n+m}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'exponent_from_product':
+            q=rf'{b}^x\times{b}^{m}={b}^{n+m}'
+            return out(q,n,'Add exponents in a product with a common base.',steps1('Apply the product law.',rf'{b}^{{x+{m}}}={b}^{n+m}',rf'x+{m}={n+m}',rf'x={n}'),r'a^ma^n=a^{m+n}',instruction)
+        q=rf'{b}^{{x-{m}}}=\dfrac{{1}}{{{b**n}}}'
+        v=m-n
+        return out(q,v,'Rewrite the reciprocal, compare exponents, and solve.',steps1('Express with the same base.',rf'{b}^{{x-{m}}}={b}^{{-{n}}}',rf'x-{m}=-{n}',rf'x={m}-{n}={v}'),r'a^{-n}=\dfrac1{a^n}',instruction)
+
+    if skill == 'Laws of Exponents' and mode in (
+        'power_of_product_three','zero_sum_law','combined_product_quotient',
+        'negative_base_power','missing_three_laws','fraction_ratio_powers'):
+        if mode=='power_of_product_three':
+            q=rf'({b}^2\times{m})^2'; v=(b*b*m)**2
+            return out(q,v,'Square each factor; a power of a power multiplies exponents.',steps1('Apply the law to both factors.',rf'({b}^2)^2\times{m}^2={b}^4\times{m}^2',rf'={b**4}\times{m*m}={v}'),r'(ab)^n=a^nb^n')
+        if mode=='zero_sum_law':
+            q=rf'{b}^0+{b}^{n}'; v=1+b**n
+            return out(q,v,'A nonzero number to power zero equals one, then add.',steps1('Evaluate the separate powers.',rf'{b}^0+{b}^{n}=1+{b**n}={v}'),r'a^0=1\quad(a\ne0)')
+        if mode=='combined_product_quotient':
+            q=rf'{b}^{n}\times{b}^{m}\div{b}^{n}';v=b**m
+            return out(q,v,'Add and subtract exponents of the common base.',steps1('Combine exponents.',rf'{b}^{{{n}+{m}-{n}}}={b}^{m}={v}'),r'a^pa^q\div a^r=a^{p+q-r}')
+        if mode=='negative_base_power':
+            q=rf'(-{b})^{2*n}\div(-{b})^2';v=b**(2*n-2)
+            return out(q,v,'Subtract the exponents; the remaining exponent is even.',steps1('Use the quotient law.',rf'(-{b})^{{{2*n}-2}}=(-{b})^{2*n-2}={v}'),r'a^m\div a^n=a^{m-n}')
+        if mode=='missing_three_laws':
+            q=rf'\dfrac{{{b}^x\times{b}^{m}}}{{{b}^{n}}}={b}^{m+1}'
+            v=n+1
+            return out(q,v,'Add powers in the numerator and subtract the denominator exponent.',steps1('Compare exponents.',rf'x+{m}-{n}={m+1}',rf'x={n+1}'),r'a^pa^q/a^r=a^{p+q-r}','Find x:')
+        q=rf'\left(\dfrac{{{b}}}{{{m}}}\right)^2\times\left(\dfrac{{{m}}}{{{b}}}\right)^2'
+        return out(q,1,'A fraction and its reciprocal multiply to one.',steps1('Combine the fractions.',rf'\left(\dfrac{{{b}\times{m}}}{{{m}\times{b}}}\right)^2=1^2=1'),r'(ab)^n=a^nb^n')
+
+    if skill == 'Zero and Negative Exponents' and mode in (
+        'fraction_repeated','sum_negative_powers','bracket_negative_power',
+        'negative_fraction_product','negative_sum_two_bases','reciprocal_double_inverse',
+        'correct_statement_count'):
+        if mode=='fraction_repeated':
+            q=rf'\underbrace{{\dfrac1{b}\times\cdots\times\dfrac1{b}}}_{{{n}\text{{ factors}}}}'
+            v=Fraction(1,b**n)
+            return out(q,v,'A repeated reciprocal product is a negative power.',steps1('Write as a power and convert.',rf'{b}^{{-{n}}}=\dfrac{{1}}{{{b}^{n}}}=\dfrac{{1}}{{{b**n}}}'),r'a^{-n}=\dfrac1{a^n}','Calculate and give a simplified fraction:')
+        if mode=='sum_negative_powers':
+            q=rf'{b}^{{-1}}+{b}^{{-2}}';v=Fraction(b+1,b*b)
+            return out(q,v,'Convert both terms to fractions with a common denominator.',steps1('Use equivalent fractions.',rf'\dfrac1{b}+\dfrac1{b*b}=\dfrac{{{b}}}{{{b*b}}}+\dfrac1{b*b}=\dfrac{{{b+1}}}{{{b*b}}}',rf'={_exp_tex(v)}'),r'a^{-n}=\dfrac1{a^n}')
+        if mode=='bracket_negative_power':
+            a=b+m; q=rf'({b}+{m})^{{-2}}';v=Fraction(1,a*a)
+            return out(q,v,'Calculate the positive bracket first, then take the reciprocal of its square.',steps1('Evaluate inside brackets.',rf'({b}+{m})^{{-2}}={a}^{{-2}}',rf'=\dfrac1{{{a}^2}}=\dfrac1{{{a*a}}}'),r'a^{-n}=\dfrac1{a^n}')
+        if mode=='negative_fraction_product':
+            q=rf'{b}^{{-2}}\times{m}^{{-1}}';v=Fraction(1,b*b*m)
+            return out(q,v,'Convert both negative powers to reciprocals and multiply.',steps1('Multiply fractions.',rf'\dfrac1{b*b}\times\dfrac1{m}=\dfrac1{{{b*b*m}}}'),r'a^{-n}=\dfrac1{a^n}')
+        if mode=='negative_sum_two_bases':
+            q=rf'{b}^{{-2}}+{m}^{{-2}}';v=Fraction(b*b+m*m,b*b*m*m)
+            return out(q,v,'Square both denominators and use a common denominator.',steps1('Convert and add.',rf'\dfrac1{b*b}+\dfrac1{m*m}=\dfrac{{{m*m}+{b*b}}}{{{b*b*m*m}}}',rf'={_exp_tex(v)}'),r'a^{-n}=\dfrac1{a^n}')
+        if mode=='reciprocal_double_inverse':
+            q=rf'\left(\dfrac1{b}\right)^{{-2}}\times{b}^{{-2}}'
+            return out(q,1,'The two factors are reciprocals.',steps1('Rewrite the first term.',rf'{b}^2\times\dfrac1{b*b}={b*b}\times\dfrac1{b*b}=1'),r'(1/a)^{-n}=a^n')
+        q=rf'\begin{{array}}{{l}}\text{{How many of the following statements are correct?}}\\{b}^{{-1}}=\dfrac1{b};\\{b}^0=0;\\\left(\dfrac1{b}\right)^{{-1}}={b}\end{{array}}'
+        return out(q,2,'The first and third statements are true; any nonzero base to power zero is one.',steps1('Check the three exponent laws.',rf'{b}^{{-1}}=\dfrac1{b}\quad\text{{true}}',rf'{b}^0=1\quad\text{{false as stated}}',rf'\left(\dfrac1{b}\right)^{{-1}}={b}\quad\text{{true}}',r'\text{Correct statements}=2'),r'a^0=1,\ a^{-1}=1/a','Enter the number of correct statements:')
+
+    if skill == 'Calculations with Exponents' and mode in (
+        'negative_reciprocal_sum','zero_plus_positive',
+        'signed_exponent_chain','negative_exponent_fraction_sum'):
+        if mode=='negative_reciprocal_sum':
+            q=rf'{b}^2+{b}^{{-1}}';v=Fraction(b*b*b+1,b)
+            return out(q,v,'Evaluate the square and write the reciprocal with a common denominator.',steps1('Add the terms.',rf'{b*b}+\dfrac1{b}=\dfrac{{{b*b*b}}}{{{b}}}+\dfrac1{b}={_exp_tex(v)}'),r'a^{-1}=\dfrac1a')
+        if mode=='zero_plus_positive':
+            q=rf'{b}^0+{m}^3';v=1+m**3
+            return out(q,v,'Use the zero-exponent rule before adding.',steps1('Calculate both powers.',rf'1+{m**3}={v}'),r'a^0=1')
+        if mode=='signed_exponent_chain':
+            q=rf'(-{b})^2-{b}^2+{m}^{{-1}}';v=Fraction(1,m)
+            return out(q,v,'The positive squares cancel, leaving a reciprocal.',steps1('Evaluate squares and the negative power.',rf'{b*b}-{b*b}+\dfrac1{m}=\dfrac1{m}'),r'(-a)^2=a^2,\ a^{-1}=1/a')
+        q=rf'{b}^{{-1}}+{m}^{{-1}}';v=Fraction(b+m,b*m)
+        return out(q,v,'Find a common denominator for the reciprocals.',steps1('Rewrite and add.',rf'\dfrac1{b}+\dfrac1{m}=\dfrac{{{m}}}{{{b*m}}}+\dfrac{{{b}}}{{{b*m}}}={_exp_tex(v)}'),r'a^{-1}=1/a')
+
+    if skill == 'Scientific Notation' and mode in (
+        'decimal_shift_exponent','coefficient_normalisation','valid_scientific_count',
+        'small_decimal_scientific','scientific_negative_combine'):
+        instruction='Determine the missing exponent or coefficient:'
+        if mode=='decimal_shift_exponent':
+            k=randint(2,9); q=rf'{k}\times10^x=\dfrac{{{k}}}{{{10**n}}}'
+            return out(q,-n,'The decimal is less than one, so the exponent is negative.',steps1('Convert the reciprocal to a power of ten.',rf'\dfrac{{{k}}}{{10^{n}}}={k}\times10^{{-{n}}}',rf'x=-{n}'),r'10^{-n}=\dfrac1{10^n}',instruction)
+        if mode=='coefficient_normalisation':
+            k=randint(12,89);q=rf'{k}\times10^{n}=a\times10^{{{n+1}}}\quad(1\le a<10)'
+            v=Fraction(k,10)
+            return out(q,v,'Shift the decimal in the coefficient one place left and increase the power by one.',steps1('Rewrite the coefficient.',rf'{k}\times10^{n}=\dfrac{{{k}}}{{10}}\times10^{n+1}',rf'a={_exp_tex(v)}'),r'1\le a<10',instruction)
+        if mode=='valid_scientific_count':
+            q=rf'\begin{{array}}{{l}}\text{{How many are in correct scientific notation?}}\\{b}\times10^{n};\\{10+b}\times10^{n-1};\\\dfrac{{{b}}}{{10}}\times10^{n+1};\\{m}\times10^{{-{n}}}\end{{array}}'
+            return out(q,2,'A proper scientific-notation coefficient is at least one and less than ten.',steps1('Check the coefficient of each term.',rf'1\le {b}<10\quad\text{{valid}}',rf'{10+b}\ge10\quad\text{{invalid}}',rf'0<{b}/10<1\quad\text{{invalid}}',rf'1\le{m}<10\quad\text{{valid}}'),r'1\le a<10','Enter how many statements are in scientific notation:')
+        if mode=='small_decimal_scientific':
+            v=-n; q=rf'\dfrac{{{b}}}{{{10**n}}}={b}\times10^x'
+            return out(q,v,'A small number expressed using powers of ten has a negative exponent.',steps1('Use an inverse power.',rf'\dfrac{{{b}}}{{10^{n}}}={b}\times10^{{-{n}}}',rf'x=-{n}'),r'a\times10^{-n}=a/10^n',instruction)
+        k=randint(2,9); q=rf'({k}\times10^{{-{n}}})\times10^{n+m}={k}\times10^x'
+        return out(q,m,'Add the exponents when multiplying powers of ten.',steps1('Combine the powers.',rf'10^{{-{n}+{n+m}}}=10^{m}',rf'x={m}'),r'10^a10^b=10^{a+b}',instruction)
+
+    if skill == 'Writing Numbers in Exponential Form':
+        instruction = 'Find the missing exponent:'
+        if mode == 'find_exponent':
+            v = b**n; q = rf'{b}^x={v}'
+            return out(q, n, 'Count how often the base is multiplied by itself.', steps1('Write the power as repeated multiplication.', rf'{v}='+r'\times'.join([str(b)]*n),rf'{b}^{n}={v}\quad\Rightarrow\quad x={n}'),r'a^n=\underbrace{a\times\cdots\times a}_{n\text{ factors}}',instruction)
+        if mode == 'repeated_product':
+            q = r'\times'.join([str(b)]*n)+r'=b^x\quad(b='+str(b)+')'
+            return out(q,n,'The exponent counts the equal factors.',steps1('Count the factors.',rf'{b}^{n}='+r'\times'.join([str(b)]*n),rf'x={n}'),r'a^n=a\times a\times\cdots\times a',instruction)
+        if mode == 'factor_group':
+            value = 10**n; q = rf'10^x={value}'
+            return out(q,n,'Each factor of ten contributes one zero to this whole number.',steps1('Express the number as a product of tens.',rf'{value}='+r'\times'.join(['10']*n),rf'x={n}'),r'10^n=10\times\cdots\times10',instruction)
+        if mode == 'base_identification':
+            q = rf'x^{n}={b**n}\quad(x>0)'
+            return out(q,b,'Find the positive whole-number base that gives the stated power.',steps1('Identify a repeated factor.',rf'{b**n}='+r'\times'.join([str(b)]*n),rf'x={b}'),r'a^n=a\times\cdots\times a','Find the positive whole-number base:')
+        if mode == 'power_of_ten':
+            q = rf'\dfrac{{1}}{{{10**n}}}=10^x'
+            return out(q,-n,'A reciprocal of a positive power has a negative exponent.',steps1('Write the reciprocal as a negative power.',rf'\dfrac{{1}}{{10^{n}}}=10^{{-{n}}}',rf'x=-{n}'),r'a^{-n}=\dfrac{1}{a^n}',instruction)
+        if mode == 'hidden_power':
+            q = rf'({b}^{m})^x={b}^{m*n}'
+            return out(q,n,'A power raised to another power multiplies its exponents.',steps1('Use the power-of-a-power law.',rf'({b}^{m})^x={b}^{{{m}x}}',rf'{m}x={m*n}\quad\Rightarrow\quad x={n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'power_of_power':
+            q = rf'({b}^x)^{m}={b}^{m*n}'
+            return out(q,n,'Multiply the unknown exponent by the exponent outside the bracket.',steps1('Compare exponents of equal positive bases.',rf'{b}^{{{m}x}}={b}^{m*n}',rf'x={n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'square_cube':
+            q = rf'({b}^{n})^2={b}^x'
+            return out(q,2*n,'Multiply the exponents, not the bases.',steps1('Apply the power-of-a-power law.',rf'({b}^{n})^2={b}^{{{n}\times2}}={b}^{2*n}',rf'x={2*n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'fraction_power':
+            q = rf'\dfrac{{1}}{{{b}^{n}}}={b}^x'
+            return out(q,-n,'A reciprocal corresponds to a negative exponent.',steps1('Use the reciprocal form.',rf'\dfrac{{1}}{{{b}^{n}}}={b}^{{-{n}}}',rf'x=-{n}'),r'a^{-n}=\dfrac{1}{a^n}',instruction)
+        q = rf'(-{b})^x=-{b**3}'
+        return out(q,3,'An odd exponent of a negative base gives a negative result.',steps1('Multiply three negative bases.',rf'(-{b})^3=-{b**3}',r'x=3'),r'(-a)^{2n+1}<0',instruction)
+
+    if skill == 'Comparing and Ordering Powers':
+        instruction='Determine the requested number:'
+        if mode == 'greater_value':
+            a=b**n; c=b**(n+1);q=rf'\max({b}^{n},\ {b}^{n+1})'
+            return out(q,c,'For positive bases greater than one, a larger exponent gives a larger power.',steps1('Evaluate and compare.',rf'{b}^{n}={a},\quad {b}^{n+1}={c}',rf'\max({a},{c})={c}'),r'b^{n+1}>b^n\quad(b>1)',instruction)
+        if mode == 'difference_of_powers':
+            a=b**n;c=b**(n+1);q=rf'{b}^{n+1}-{b}^{n}'
+            return out(q,c-a,'Calculate both powers before subtracting.',steps1('Evaluate the two powers.',rf'{c}-{a}={c-a}'),r'\text{Evaluate powers before subtraction.}')
+        if mode == 'missing_inequality':
+            q=rf'{b}^{n}<{b}^x<{b}^{n+2}\quad(x\in\mathbb{{Z}})'
+            return out(q,n+1,'Only the integer exponent between the two given exponents satisfies the strict inequalities.',steps1('Compare increasing powers of the same base.',rf'{b}^{n}<{b}^{n+1}<{b}^{n+2}',rf'x={n+1}'),r'b^r<b^s\ \text{when}\ r<s\ \text{and}\ b>1','Find x:')
+        if mode == 'signed_square':
+            q=rf'(-{b})^2-(-{b**2})'
+            return out(q,2*b*b,'The squared negative base becomes positive; subtracting a negative increases the value.',steps1('Evaluate the power.',rf'{b*b}-(-{b*b})={2*b*b}'),r'(-a)^2=a^2')
+        if mode == 'power_compare_ten':
+            q=rf'10^{n+1}-10^{n}'
+            return out(q,9*(10**n),'Powers of ten differ by a factor of ten.',steps1('Write the powers as whole numbers.',rf'{10**(n+1)}-{10**n}={9*(10**n)}'),r'10^{n+1}=10\times10^n')
+        if mode == 'equal_rewrite':
+            q=rf'{b}^{m+n}=({b}^{m})^x\quad\text{{with }}x\in\mathbb{{Q}}'
+            return out(q,Fraction(m+n,m),'Rewrite the right side using the power-of-a-power law and equate exponents.',steps1('Compare exponents.',rf'{m}x={m+n}',rf'x=\dfrac{{{m+n}}}{{{m}}}'),r'(a^m)^n=a^{mn}','Find x:')
+        if mode == 'compare_cross_bases':
+            a=(b*b)**n;c=b**(2*n);q=rf'({b*b})^{n}-{b}^{2*n}'
+            return out(q,0,'Both expressions represent the same power because the first base is a square.',steps1('Rewrite the base as a square.',rf'({b}^2)^{n}={b}^{2*n}',rf'{c}-{c}=0'),r'(a^m)^n=a^{mn}')
+        if mode == 'negative_compare':
+            q=rf'(-{b})^{n*2}-(-{b})^{n*2+1}'
+            a=b**(n*2);c=-(b**(n*2+1))
+            return out(q,a-c,'An even power of a negative base is positive; an odd power is negative.',steps1('Determine each sign before subtracting.',rf'{a}-({c})={a-c}'),r'(-a)^{2n}>0,\quad(-a)^{2n+1}<0')
+        if mode == 'power_gap':
+            q=rf'{b}^{n+2}\div {b}^{n}'
+            return out(q,b*b,'Dividing powers with the same nonzero base subtracts their exponents.',steps1('Subtract the exponents.',rf'{b}^{{{n+2}-{n}}}={b}^2={b*b}'),r'a^m\div a^n=a^{m-n}')
+        q=rf'\text{{Middle value of }}{b}^{n},\ {b}^{n+1},\ {b}^{n+2}'
+        return out(q,b**(n+1),'These powers increase with their exponents, so the middle exponent gives the middle value.',steps1('Order the three powers.',rf'{b**n}<{b**(n+1)}<{b**(n+2)}'),r'b^r<b^s\ \text{for}\ b>1,\ r<s')
+
+    if skill == 'Laws of Exponents':
+        instruction='Simplify, then enter the numerical value:'
+        if mode == 'product_law':
+            q=rf'{b}^{n}\times{b}^{m}';v=b**(n+m)
+            return out(q,v,'Multiply same-base powers by adding exponents.',steps1('Add the exponents.',rf'{b}^{{{n}+{m}}}={b}^{n+m}',rf'={v}'),r'a^m\times a^n=a^{m+n}',instruction)
+        if mode == 'quotient_law':
+            q=rf'{b}^{n+m}\div{b}^{m}';v=b**n
+            return out(q,v,'Divide same-base powers by subtracting exponents.',steps1('Subtract the exponents.',rf'{b}^{{{n+m}-{m}}}={b}^{n}',rf'={v}'),r'a^m\div a^n=a^{m-n}',instruction)
+        if mode == 'power_of_power':
+            q=rf'({b}^{m})^{n}';v=b**(m*n)
+            return out(q,v,'Multiply the two exponents.',steps1('Apply the power-of-a-power law.',rf'({b}^{m})^{n}={b}^{{{m}\times{n}}}',rf'={v}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'product_of_powers':
+            q=rf'({b}\times{m})^{n}';v=(b*m)**n
+            return out(q,v,'The power of a product applies to both factors.',steps1('Raise each factor to the power.',rf'({b}\times{m})^{n}={b}^{n}\times{m}^{n}',rf'={b**n}\times{m**n}={v}'),r'(ab)^n=a^nb^n',instruction)
+        if mode == 'missing_product_exponent':
+            q=rf'{b}^{n}\times{b}^{m}={b}^x'
+            return out(q,n+m,'Add the exponents for the same base.',steps1('Combine equal-base powers.',rf'{b}^{n}\times{b}^{m}={b}^{n+m}',rf'x={n+m}'),r'a^m a^n=a^{m+n}','Find x:')
+        if mode == 'mixed_exponents':
+            q=rf'\dfrac{{{b}^{n+m}\times{b}^{k}}}{{{b}^{m}}}';v=b**(n+k)
+            return out(q,v,'Add the numerator exponents, then subtract the denominator exponent.',steps1('Combine all exponents.',rf'{b}^{{{n+m}+{k}-{m}}}={b}^{n+k}',rf'={v}'),r'\dfrac{a^pa^q}{a^r}=a^{p+q-r}',instruction)
+        if mode == 'missing_quotient_exponent':
+            q=rf'\dfrac{{{b}^{n+m}}}{{{b}^{m}}}={b}^x'
+            return out(q,n,'Subtract the exponent in the denominator.',steps1('Apply the quotient law.',rf'{b}^{{{n+m}-{m}}}={b}^{n}',rf'x={n}'),r'a^m\div a^n=a^{m-n}','Find x:')
+        if mode == 'nested_power':
+            b=randint(2,4);n=2;m=2;k=randint(2,3)
+            q=rf'(({b}^{n})^{m})^{k}';v=b**(n*m*k)
+            return out(q,v,'Multiply the three nested exponents.',steps1('Combine powers from the inside outward.',rf'{b}^{{{n}\times{m}\times{k}}}={b}^{n*m*k}',rf'={v}'),r'((a^m)^n)^p=a^{mnp}',instruction)
+        if mode == 'distributive_product':
+            q=rf'({b}\times{m})^{n}\div{m}^{n}';v=b**n
+            return out(q,v,'Distribute the exponent over the product, then cancel equal powers.',steps1('Apply the product-power law.',rf'\dfrac{{{b}^{n}{m}^{n}}}{{{m}^{n}}}={b}^{n}',rf'={v}'),r'(ab)^n=a^nb^n',instruction)
+        q=rf'\dfrac{{{b}^{n+m}\times{b}^{k}}}{{{b}^{m+k}}}';v=b**n
+        return out(q,v,'Add numerator exponents and subtract denominator exponents.',steps1('Simplify the exponents.',rf'{b}^{{{n+m}+{k}-{m+k}}}={b}^{n}',rf'={v}'),r'\dfrac{a^pa^q}{a^r}=a^{p+q-r}',instruction)
+
+    if skill == 'Zero and Negative Exponents':
+        instruction='Calculate. Enter a simplified fraction or integer:'
+        if mode == 'zero_power':
+            q=rf'(-{b})^0'
+            return out(q,1,'Any nonzero base raised to zero equals one.',steps1('Apply the zero-exponent law.',rf'(-{b})^0=1'),r'a^0=1\ (a\ne0)',instruction)
+        if mode == 'negative_one':
+            q=rf'{b}^{{-1}}'
+            return out(q,Fraction(1,b),'A negative exponent moves the positive power into the denominator.',steps1('Apply the reciprocal law.',rf'{b}^{{-1}}=\dfrac{{1}}{{{b}}}'),r'a^{-n}=\dfrac{1}{a^n}',instruction)
+        if mode == 'negative_two':
+            q=rf'{b}^{{-2}}'
+            return out(q,Fraction(1,b*b),'Square the base in the denominator.',steps1('Use a positive exponent in the denominator.',rf'{b}^{{-2}}=\dfrac{{1}}{{{b}^2}}=\dfrac{{1}}{{{b*b}}}'),r'a^{-n}=\dfrac{1}{a^n}',instruction)
+        if mode == 'reciprocal_base':
+            q=rf'\left(\dfrac{{1}}{{{b}}}\right)^{{-1}}'
+            return out(q,b,'A negative first power takes the reciprocal of the base.',steps1('Invert the fraction.',rf'\left(\dfrac{{1}}{{{b}}}\right)^{{-1}}={b}'),r'(a/b)^{-1}=b/a',instruction)
+        if mode == 'zero_in_expression':
+            q=rf'{b}^0+{m}^2'
+            return out(q,1+m*m,'Evaluate the zero power and the square before adding.',steps1('Evaluate powers first.',rf'1+{m*m}={1+m*m}'),r'a^0=1\ (a\ne0)',instruction)
+        if mode == 'negative_law_combo':
+            q=rf'{b}^{{-{n}}}\times{b}^{n+1}'
+            return out(q,b,'Add exponents with the same base, including negative exponents.',steps1('Add the signed exponents.',rf'{b}^{{-{n}+{n+1}}}={b}^1={b}'),r'a^ma^n=a^{m+n}',instruction)
+        if mode == 'negative_fraction':
+            q=rf'\left(\dfrac{{{b}}}{{{m}}}\right)^{{-1}}'
+            return out(q,Fraction(m,b),'The exponent negative one reverses the numerator and denominator.',steps1('Take the reciprocal.',rf'\left(\dfrac{{{b}}}{{{m}}}\right)^{{-1}}=\dfrac{{{m}}}{{{b}}}'),r'(a/b)^{-1}=b/a',instruction)
+        if mode == 'negative_power_of_power':
+            q=rf'({b}^{{-{n}}})^{{-1}}'
+            return out(q,b**n,'Multiply the two negative exponents to obtain a positive exponent.',steps1('Multiply the exponents.',rf'{b}^{{(-{n})(-1)}}={b}^{n}={b**n}'),r'(a^m)^n=a^{mn}',instruction)
+        if mode == 'inverse_ratio':
+            q=rf'\dfrac{{{b}^{{-{n}}}}}{{{b}^{{-{n+1}}}}}'
+            return out(q,b,'Subtracting a more-negative exponent leaves exponent one.',steps1('Subtract the denominator exponent.',rf'{b}^{{(-{n})-(-{n+1})}}={b}^1={b}'),r'a^m\div a^n=a^{m-n}',instruction)
+        q=rf'{b}^x=\dfrac{{1}}{{{b}^{n}}}'
+        return out(q,-n,'The reciprocal of a positive exponent has the opposite exponent.',steps1('Convert the fraction to a negative power.',rf'\dfrac{{1}}{{{b}^{n}}}={b}^{{-{n}}}',rf'x=-{n}'),r'a^{-n}=\dfrac{1}{a^n}','Find x:')
+
+    if skill == 'Calculations with Exponents':
+        if mode == 'square_plus_cube':
+            q=rf'{b}^2+{m}^3';v=b*b+m**3
+            return out(q,v,'Calculate each power before adding.',steps1('Evaluate the powers.',rf'{b*b}+{m**3}={v}'),r'\text{Powers are evaluated before addition.}')
+        if mode == 'power_multiply':
+            q=rf'{b}^2\times{m}^2';v=b*b*m*m
+            return out(q,v,'Square both numbers, then multiply.',steps1('Evaluate each square.',rf'{b*b}\times{m*m}={v}'),r'a^2b^2=(ab)^2')
+        if mode == 'power_divide':
+            q=rf'{b}^{n+1}\div{b}^{n}';v=b
+            return out(q,v,'Subtract exponents of the same base.',steps1('Apply the quotient law.',rf'{b}^{{{n+1}-{n}}}={b}'),r'a^m\div a^n=a^{m-n}')
+        if mode == 'zero_then_add':
+            q=rf'({b}+{m})^0+{b}^2';v=1+b*b
+            return out(q,v,'The nonzero bracket raised to zero equals one.',steps1('Evaluate powers before addition.',rf'1+{b*b}={v}'),r'a^0=1\ (a\ne0)')
+        if mode == 'signed_bracket':
+            q=rf'(-{b})^2-(-{b**2})';v=2*b*b
+            return out(q,v,'Distinguish a negative base raised to a power from a negative number outside a power.',steps1('Evaluate the squared negative base.',rf'{b*b}-(-{b*b})={v}'),r'(-a)^2=a^2')
+        if mode == 'combined_bodmas':
+            q=rf'{b}^3-{m}\times{b}^2+{m}';v=b**3-m*b*b+m
+            return out(q,v,'Evaluate exponents, multiply, then add and subtract.',steps1('Evaluate powers.',rf'{b**3}-{m}\times{b*b}+{m}',rf'{b**3}-{m*b*b}+{m}={v}'),r'\text{BODMAS}')
+        if mode == 'root_and_exponent':
+            q=rf'\sqrt{{{b*b}}}+{m}^3-{b}';v=m**3
+            return out(q,v,'Take the principal square root and evaluate the cube.',steps1('Evaluate the root and the cube.',rf'{b}+{m**3}-{b}={v}'),r'\sqrt{a^2}=|a|')
+        if mode == 'fraction_power_mix':
+            q=rf'\dfrac{{{b}^{n+m}}}{{{b}^{m}}}-{m}^2';v=b**n-m*m
+            return out(q,v,'Simplify the power quotient before subtracting the square.',steps1('Apply the quotient rule.',rf'{b}^{n}-{m*m}',rf'{b**n}-{m*m}={v}'),r'a^m\div a^n=a^{m-n}')
+        if mode == 'negative_exponent_mix':
+            q=rf'{b}^{{-2}}+\dfrac{{{m}}}{{{b*b}}}'
+            v=Fraction(m+1,b*b)
+            return out(q,v,'Convert the negative exponent into a fraction and add the numerators.',steps1('Write the negative exponent as a reciprocal.',rf'\dfrac{{1}}{{{b*b}}}+\dfrac{{{m}}}{{{b*b}}}=\dfrac{{{m+1}}}{{{b*b}}}',rf'={_exp_tex(v)}'),r'a^{-n}=\dfrac{1}{a^n}')
+        q=rf'\dfrac{{({b}^{n})^{m}}}{{{b}^{n*m-k}}}';v=b**k
+        return out(q,v,'Multiply exponents in the numerator and subtract the denominator exponent.',steps1('Simplify the exponents.',rf'{b}^{{{n*m}-({n*m-k})}}={b}^{k}',rf'={v}'),r'(a^m)^n=a^{mn}')
+
+    if skill == 'Scientific Notation':
+        instruction='Find the requested number:'
+        if mode == 'integer_exponent':
+            coeff=randint(1,9); q=rf'{coeff}\times10^x={coeff*10**n}'
+            return out(q,n,'Count the places the decimal point shifts to the right.',steps1('Divide the number by the coefficient.',rf'{coeff*10**n}\div{coeff}=10^{n}',rf'x={n}'),r'a\times10^n','Find x:')
+        if mode == 'decimal_exponent':
+            coeff=randint(1,9);q=rf'{coeff}\times10^x={_exp_tex(Fraction(coeff,10**n))}'
+            return out(q,-n,'A small positive decimal uses a negative power of ten.',steps1('Move the decimal point to the left.',rf'{coeff}\times10^{{-{n}}}=\dfrac{{{coeff}}}{{{10**n}}}',rf'x=-{n}'),r'10^{-n}=\dfrac{1}{10^n}','Find x:')
+        if mode == 'expand_power':
+            coeff=randint(2,8);q=rf'{coeff}\times10^{n}'
+            return out(q,coeff*10**n,'A positive power of ten multiplies by ten repeatedly.',steps1('Evaluate the power of ten.',rf'{coeff}\times{10**n}={coeff*10**n}'),r'10^n=10\times\cdots\times10')
+        if mode == 'digit_shift':
+            coeff=randint(2,9); q=rf'{coeff*10**n}\div10^{n-1}'
+            return out(q,coeff*10,'Dividing by a power of ten shifts the decimal point left.',steps1('Divide the power-of-ten factors.',rf'{coeff}\times10^{{{n}-{n-1}}}={coeff*10}'),r'10^a\div10^b=10^{a-b}')
+        if mode == 'count_zeros':
+            q=rf'10^{n+1}=1\underbrace{{00\ldots0}}_{{x\text{{ zeros}}}}'
+            return out(q,n+1,'A positive whole-number power of ten contains as many zeros as its exponent.',steps1('Write the whole number.',rf'10^{n+1}={10**(n+1)}',rf'x={n+1}'),r'10^n=1\text{ followed by }n\text{ zeros}','Find x:')
+        if mode == 'scientific_multiply':
+            a=randint(2,4);c=randint(2,3);q=rf'({a}\times10^{n})({c}\times10^{m})'
+            v=a*c*10**(n+m)
+            return out(q,v,'Multiply coefficients and add the exponents of ten.',steps1('Group coefficients and equal bases.',rf'({a}\times{c})\times10^{{{n}+{m}}}',rf'={a*c}\times{10**(n+m)}={v}'),r'(a10^m)(b10^n)=ab10^{m+n}')
+        if mode == 'scientific_divide':
+            a=randint(2,6);q=rf'\dfrac{{{a*b}\times10^{n+m}}}{{{b}\times10^{m}}}'
+            v=a*10**n
+            return out(q,v,'Divide the coefficients and subtract the powers of ten.',steps1('Simplify the coefficients and powers.',rf'{a}\times10^{{{n+m}-{m}}}',rf'={a}\times{10**n}={v}'),r'10^m\div10^n=10^{m-n}')
+        if mode == 'scientific_compare':
+            q=rf'{b}\times10^{n+1}\div({b}\times10^{n})'
+            return out(q,10,'Cancel the equal coefficients and subtract the exponents.',steps1('Divide the powers of ten.',rf'10^{{{n+1}-{n}}}=10'),r'10^m\div10^n=10^{m-n}')
+        if mode == 'scientific_convert':
+            q=rf'{b}\times10^x=\dfrac{{{b}}}{{{10**n}}}'
+            return out(q,-n,'A decimal less than one has a negative exponent in scientific notation.',steps1('Express the reciprocal as a negative exponent.',rf'\dfrac{{{b}}}{{10^{n}}}={b}\times10^{{-{n}}}',rf'x=-{n}'),r'10^{-n}=\dfrac{1}{10^n}','Find x:')
+        coeff=randint(12,39);q=rf'{coeff}\times10^{n} = a\times10^x\quad(1\le a<10)'
+        return out(q,n+1,'Move one factor of ten from the coefficient into the exponent.',steps1('Rewrite the coefficient.',rf'{coeff}=\dfrac{{{coeff}}}{{10}}\times10',rf'{coeff}\times10^{n}=\dfrac{{{coeff}}}{{10}}\times10^{n+1}',rf'x={n+1}'),r'1\le a<10','Find x:')
+
+    if skill == 'Solving Problems with Exponents':
+        instruction='Read the problem and calculate:'
+        if mode == 'doubling_cells':
+            q=rf'\text{{A culture starts with {b} cells and doubles {n} times. How many cells are there?}}'
+            v=b*2**n
+            return out(q,v,'Each doubling multiplies the number of cells by two.',steps1('Use repeated doubling.',rf'{b}\times2^{n}={b}\times{2**n}={v}'),r'\text{Final}=\text{Initial}\times2^n',instruction,'Write the multiplication model for repeated doubling.')
+        if mode == 'square_tiles':
+            q=rf'\text{{A square display has {b*3} tiles in each row. How many tiles are used?}}'
+            side=b*3;v=side*side
+            return out(q,v,'A square display has the same number of rows and columns.',steps1('Square the number in one row.',rf'{side}^2={side}\times{side}={v}'),r'A=s^2',instruction,'Count rows and columns in a square arrangement.')
+        if mode == 'cube_boxes':
+            q=rf'\text{{A cube-shaped stack is {b} boxes wide, high and deep. How many boxes are there?}}'
+            return out(q,b**3,'A cubic arrangement uses three equal dimensions.',steps1('Multiply all three dimensions.',rf'{b}^3={b}\times{b}\times{b}={b**3}'),r'V=s^3',instruction,'A cube has three equal dimensions.')
+        if mode == 'tenfold_savings':
+            q=rf'\text{{A charity has R{b} and its total becomes ten times larger each round for {n} rounds. Find the final amount in rand.}}'
+            v=b*10**n
+            return out(q,v,'Multiply by ten for each round of growth.',steps1('Use a power of ten.',rf'{b}\times10^{n}={b}\times{10**n}={v}'),r'A=A_0\times10^n',instruction,'Identify the growth factor and the number of rounds.')
+        if mode == 'powers_of_two_seats':
+            q=rf'\text{{A hall has {b} sections, each with {2**n} seats. How many seats are there?}}'
+            v=b*2**n
+            return out(q,v,'Multiply the number of sections by the number of seats per section.',steps1('Calculate seats per section then total.',rf'{b}\times2^{n}={b}\times{2**n}={v}'),r'T=\text{sections}\times\text{seats per section}',instruction,'Calculate one section first.')
+        if mode == 'growth_reverse':
+            q=rf'\text{{A shop now stores {b*2**n} items after doubling its stock {n} times. How many items did it start with?}}'
+            v=b
+            return out(q,v,'Undo repeated doubling by dividing by the matching power of two.',steps1('Divide by the growth factor.',rf'\dfrac{{{b*2**n}}}{{2^{n}}}=\dfrac{{{b*2**n}}}{{{2**n}}}={b}'),r'\text{Initial}=\dfrac{\text{Final}}{2^n}',instruction,'Work backwards using inverse operations.')
+        if mode == 'network_nodes':
+            q=rf'\text{{A network has {b} starting branches. Each branch splits into {m} at each of {n} stages. How many end branches are there?}}'
+            v=b*m**n
+            return out(q,v,'Multiply by the same branching factor at each stage.',steps1('Apply repeated multiplication.',rf'{b}\times{m}^{n}={b}\times{m**n}={v}'),r'T=b\times r^n',instruction,'Use an exponent for repeated branching.')
+        if mode == 'warehouse_cartons':
+            q=rf'\text{{A depot has {b} pallets. Every pallet carries {m} layers with {m} cartons per layer. How many cartons are there?}}'
+            v=b*m*m
+            return out(q,v,'Each pallet has a square number of cartons.',steps1('Calculate cartons per pallet.',rf'{m}^2={m*m}',rf'{b}\times{m*m}={v}'),r'T=bm^2',instruction,'First calculate cartons on one pallet.')
+        if mode == 'bacteria_two_stage':
+            q=rf'\text{{A lab starts with {b} bacteria. The bacteria triple {n} times, then double once. How many are there?}}'
+            v=b*3**n*2
+            return out(q,v,'Apply the repeated tripling before the last doubling.',steps1('Calculate the growth over the first stages.',rf'{b}\times3^{n}={b*3**n}',rf'{b*3**n}\times2={v}'),r'T=\text{Initial}\times3^n\times2',instruction,'Apply the two growth factors in order.')
+        q=rf'\text{{A survey records {b}\times10^{n} objects per region in {m} regions. How many objects are recorded altogether?}}'
+        v=b*10**n*m
+        return out(q,v,'Multiply the number of regions by the number of objects per region.',steps1('Combine the coefficients.',rf'{m}\times({b}\times10^{n})={m*b}\times10^{n}={v}'),r'T=\text{regions}\times\text{objects per region}',instruction,'Multiply the coefficients before applying the power of ten.')
+    raise ValueError(f'Unsupported Grade 9 exponent family: {skill}/{mode}')
+
+
+def _exponent_true_false(level, skill):
+    """Generate a statement with an independently verified True/False key."""
+    mode = _exp_mode(skill, level)  # Preserve topic rotation bookkeeping.
+    a = randint(2, 7)
+    m = randint(2, 5)
+    n = randint(2, 4)
+    correct_statement = choice([True, False])
+    offset = choice([-2, -1, 1, 2])
+    # Each structure tests a different exponent rule; false claims alter one exponent.
+    structures = [
+        (rf'{a}^{m}\\times {a}^{n}={a}^{{{m+n if correct_statement else m+n+offset}}}',
+         rf'{a}^{m}\\times {a}^{n}={a}^{{{m+n}}}',
+         'When multiplying powers with the same base, add their exponents.',
+         r'a^m\\times a^n=a^{m+n}'),
+        (rf'\\frac{{{a}^{m+n}}}{{{a}^{n}}}={a}^{{{m if correct_statement else m+offset}}}',
+         rf'\\frac{{{a}^{m+n}}}{{{a}^{n}}}={a}^{{{m}}}',
+         'When dividing powers with the same base, subtract their exponents.',
+         r'\\frac{a^m}{a^n}=a^{m-n}'),
+        (rf'({a}^{m})^{{{n}}}={a}^{{{m*n if correct_statement else m*n+offset}}}',
+         rf'({a}^{m})^{{{n}}}={a}^{{{m*n}}}',
+         'When raising a power to another power, multiply the exponents.',
+         r'(a^m)^n=a^{mn}'),
+        (rf'{a}^{{-{m}}}=\\frac{{1}}{{{a}^{{{m if correct_statement else m+offset}}}}}',
+         rf'{a}^{{-{m}}}=\\frac{{1}}{{{a}^{{{m}}}}}',
+         'A negative exponent represents the reciprocal of the corresponding positive power.',
+         r'a^{-m}=\\frac{1}{a^m}'),
+        (rf'{a}^0={1 if correct_statement else a}',
+         rf'{a}^0=1',
+         'Every nonzero base raised to zero equals one.',
+         r'a^0=1\\ (a\\ne0)'),
+    ]
+    claim, corrected, explanation, formula = structures[randint(0, len(structures)-1)]
+    # Internal raw string above uses doubled backslashes for source portability.
+    claim, corrected, formula = (s.replace('\\\\','\\') for s in (claim, corrected, formula))
+    question = claim
+    answer = r'\\text{True}' if correct_statement else r'\\text{False}'
+    answer = answer.replace('\\\\','\\')
+    steps = [
+        'Check the statement using the relevant exponent law.', mathjax(corrected),
+        'Compare the given statement with the correct rule.',
+        mathjax(r'\\text{The statement is ' + ('true' if correct_statement else 'false') + r'.}'),
+    ]
+    steps = [s.replace('\\\\','\\') if isinstance(s,str) else s for s in steps]
+    private = {
+        'answer':answer, 'answer_mathjax':mathjax(answer),
+        'solution':sections(question,formula,explanation,steps,answer),
+        'display_type':'true_false',
+        'mcq_options':[
+            {'value':'A','mathjax':mathjax(r'\\text{True}'.replace('\\\\','\\')), 'label':'True'},
+            {'value':'B','mathjax':mathjax(r'\\text{False}'.replace('\\\\','\\')), 'label':'False'},
+        ],
+        'correct_choice':'A' if correct_statement else 'B',
+    }
+    return question, 'Decide whether the statement is true or false:', 'mcq', int(correct_statement), private, 'Use an exponent law to check both sides before deciding.'
+
+
+def _symbolic_exponent_mcq(level, skill):
+    """Algebraic exam-style exponent MCQs with six distinct symbolic choices."""
+    m, n, k = randint(3, 7), randint(2, 5), randint(2, 3)
+    if skill == 'Zero and Negative Exponents':
+        power = randint(2, 4)
+        q = rf'(ab)^{{-{power}}}'
+        answer = rf'\\frac{{1}}{{a^{power}b^{power}}}'
+        distractors = [
+            rf'\\frac{{1}}{{a^{power}b}}',
+            rf'\\frac{{1}}{{ab^{power}}}',
+            rf'\\frac{{1}}{{ab}}',
+            rf'a^{power}b^{power}',
+            rf'\\frac{{1}}{{a^{power+1}b^{power+1}}}',
+        ]
+        formula = r'(ab)^{-n}=\\frac{1}{a^n b^n}'
+        reason = 'The negative power makes the product a reciprocal, and the exponent applies to both factors.'
+        steps = ['Apply the negative exponent law to the entire product.', mathjax(formula.replace('\\\\','\\')),
+                 'Replace n with the exponent from the question.', mathjax(answer.replace('\\\\','\\'))]
+    elif skill == 'Laws of Exponents' and level == 'advanced':
+        a, b = m+randint(1, 3), n+randint(1, 3)
+        c, d = randint(1, m-1), randint(1, n-1)
+        q = rf'\\frac{{x^{a}y^{b}}}{{x^{c}y^{d}}}'
+        correct = (a-c, b-d)
+        wrong = [(a+c,b+d),(a-c,b+d),(a+c,b-d),(a-c+1,b-d),(a-c,b-d+1),(a-c-1,b-d)]
+        distractors = [rf'x^{{{u}}}y^{{{v}}}' for u,v in dict.fromkeys(wrong) if (u,v)!=correct][:5]
+        answer = rf'x^{{{correct[0]}}}y^{{{correct[1]}}}'
+        formula = r'\\frac{x^m y^n}{x^p y^q}=x^{m-p}y^{n-q}'
+        reason = 'Subtract the exponents of like bases independently.'
+        steps = ['Subtract the powers of x and y separately.',
+                 mathjax(rf'x^{{{a}-{c}}}y^{{{b}-{d}}}'),
+                 'Evaluate each exponent.',mathjax(answer)]
+    else:
+        q = rf'(a^{m}b^{n})^{k}'
+        answer = rf'a^{{{m*k}}}b^{{{n*k}}}'
+        pairs = [(m+k,n+k),(m*k,n),(m,n*k),(m*k+1,n*k),(m*k,n*k+1),(m*k-1,n*k-1)]
+        distractors = [rf'a^{{{u}}}b^{{{v}}}' for u,v in dict.fromkeys(pairs) if (u,v)!=(m*k,n*k)][:5]
+        formula = r'(a^m b^n)^p=a^{mp}b^{np}'
+        reason = 'The outside exponent multiplies the exponents of both factors.'
+        steps = ['Multiply both exponents inside the brackets by the outside exponent.',
+                 mathjax(rf'a^{{{m}\\times{k}}}b^{{{n}\\times{k}}}'.replace('\\\\','\\')),
+                 'Calculate the resulting powers.',mathjax(answer)]
+    q, answer, formula = (x.replace('\\\\','\\') for x in (q,answer,formula))
+    distractors = [x.replace('\\\\','\\') for x in distractors]
+    assert len(set([answer]+distractors)) == 6
+    candidates = [answer]+distractors
+    shuffle(candidates)
+    private = {
+        'answer':answer, 'answer_mathjax':mathjax(answer),
+        'solution':sections(q,formula,reason,steps,answer),
+        'display_type':'mcq',
+        'mcq_options':[{'value':letter,'mathjax':mathjax(candidate)} for letter,candidate in zip('ABCDEF',candidates)],
+        'correct_choice':'ABCDEF'[candidates.index(answer)],
+    }
+    return q, 'Simplify and leave your answer with positive exponents:', 'mcq', 0, private, 'Use the laws of exponents for each base. Check signs and brackets.'
+
+
+def _generate_exponents(level, skill, question_type):
+    if question_type == 'true_false':
+        return _exponent_true_false(level, skill)
+    if question_type == 'mcq' and skill in ('Laws of Exponents', 'Zero and Negative Exponents', 'Calculations with Exponents') and randint(0, 1):
+        return _symbolic_exponent_mcq(level, skill)
+    mode = _exp_mode(skill, level)
+    q, instruction, value, formula, reason, steps, hint = _exp_question(skill, mode, level)
+    value = Fraction(value)
+    result = int(value) if value.denominator == 1 else value
+    answer = _exp_tex(value)
+    private = {
+        'answer': answer,
+        'answer_mathjax': mathjax(answer),
+        'solution': sections(q, formula, reason, steps, answer),
+    }
+    kind = 'integer' if value.denominator == 1 else 'fraction'
+    if question_type in ('mcq', 'dropdown'):
+        private['display_type'] = 'dropdown' if question_type == 'dropdown' else 'mcq'
+        candidates = [value]
+        offsets = [Fraction(i) for i in (-12, -10, -5, -3, -2, -1, 1, 2, 3, 5, 10, 12)]
+        # For fractional answers, use fraction-sized distractors rather than whole-number shifts only.
+        if value.denominator > 1:
+            offsets += [Fraction(i, value.denominator) for i in (-3, -2, -1, 1, 2, 3)]
+            offsets += [Fraction(i, value.denominator*2) for i in (-1, 1)]
+        shuffle(offsets)
+        for offset in offsets:
+            item = value + offset
+            if item != value and item not in candidates:
+                candidates.append(item)
+            if len(candidates) == (4 if question_type == 'dropdown' else 6): break
+        shuffle(candidates)
+        private['mcq_options'] = [
+            {'value': letter, 'mathjax': mathjax(_exp_tex(candidate)), 'label': _exp_tex(candidate).replace(r'\dfrac', '').replace('{','').replace('}','') if candidate.denominator == 1 else f'{candidate.numerator}/{candidate.denominator}'}
+            for letter, candidate in zip('ABCDEF', candidates)
+        ]
+        private['correct_choice'] = 'ABCDEF'[candidates.index(value)]
+        kind = 'mcq'
+    return q, instruction, kind, result, private, hint
