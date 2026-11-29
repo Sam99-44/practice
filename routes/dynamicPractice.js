@@ -1,7 +1,3 @@
-
-
-
-
 import express from "express";
 import User from "../models/User.js";
 import rateLimit from "express-rate-limit";
@@ -104,7 +100,7 @@ export default function createDynamicPracticeRoutes(authRequired, _adminOnly) {
       ![grade, topic, level, skill].every(
         (v) => typeof v === "string" && v.length <= 80
       ) ||
-      !["8", "10"].includes(grade) ||
+      !["8", "9", "10"].includes(grade) ||
       !["foundation", "advanced"].includes(level) ||
       !["auto", "mcq", "text"].includes(question_type)
     ) {
