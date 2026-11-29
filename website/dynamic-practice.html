@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -641,9 +649,11 @@ function showSetup(){
 // Exactly 40% MCQs in Grade 10 Factorisation sessions: positions 2 and 4 in every 5.
 // This is a display schedule only; the Python server creates and marks all MCQs.
 function requestedQuestionType(){
-  // Grade 9 Exponents sessions rotate formats: typed, MCQ, true/false, dropdown, typed.
+  // Bring the newer formats to the front of each five-question block.
+  // Q1 True/False, Q2 dropdown, Q3 six-choice MCQ, Q4 and Q5 typed.
+  // This repeats for 10, 15 and 20-question sessions.
   if(String($('grade').value)==='9' && $('topic').value==='Exponents'){
-    return ['text','mcq','true_false','dropdown','text'][number % 5];
+    return ['true_false','dropdown','mcq','text','text'][number % 5];
   }
   if($('topic').value==='Factorisation'){
     return ((number % 5)===1 || (number % 5)===3) ? 'mcq' : 'text';
