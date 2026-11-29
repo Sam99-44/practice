@@ -1,9 +1,3 @@
-"""Grade 9 Term 01: Integers. Original rotating reasoning families, typed + six-option MCQ.
-
-Placement: dynamic-practice/engines/grade_09/term_01/questions.py
-API contract: generate(level, skill, question_type=None, topic='Integers').
-The rotation deck is per worker, not a per-learner session guarantee.
-"""
 from random import randint, choice, sample, shuffle
 from threading import Lock
 from math import isqrt
@@ -17,6 +11,7 @@ TOPICS = {'Integers': [
     'Powers and Roots',
     'Missing Values and Equations',
     'Solving Problems with Integers',
+    'Exam-Style Calculations',
 ]}
 
 # Each mode is a different task or mathematical method, not just different numbers.
@@ -31,14 +26,18 @@ FAMILIES = {
    'foundation':['negative_product','two_negatives','negative_quotient','repeated_addition','sign_count','missing_factor'],
    'advanced':['product_quotient','missing_divisor','sign_chain','equal_products','multi_factor','reverse_product']},
  'Combined Operations': {
-   'foundation':['multiply_then_add','bracket_then_multiply','divide_then_subtract','distribute_negatives','zero_bracket','negative_brackets'],
-   'advanced':['double_bracket','mixed_quotients','product_sum','multiple_operations','nested_bodmas','distribute_compare']},
+   'foundation':['multiply_then_add','bracket_then_multiply','divide_then_subtract','distribute_negatives','zero_bracket','negative_brackets','exam_distribute_negative','exam_signed_product','exam_nested_mix'],
+   'advanced':['double_bracket','mixed_quotients','product_sum','multiple_operations','nested_bodmas','distribute_compare','exam_fraction_product','exam_fraction_bracket','exam_division_power']},
  'Powers and Roots': {
-   'foundation':['negative_square','square_negative','cube_negative','square_root_difference','cube_root','sum_of_powers'],
-   'advanced':['opposite_squares','powers_roots_mix','negative_of_power','cube_root_expression','zero_exponent_context','nested_powers']},
+   'foundation':['negative_square','square_negative','cube_negative','square_root_difference','cube_root','sum_of_powers','exam_square_scope','exam_roots_nested'],
+   'advanced':['opposite_squares','powers_roots_mix','negative_of_power','cube_root_expression','zero_exponent_context','nested_powers','exam_root_product','exam_roots_fraction','exam_powers_order']},
  'Missing Values and Equations': {
    'foundation':['addition_equation','subtraction_equation','multiplication_equation','divide_equation','inverse_equation'],
    'advanced':['two_step_equation','bracket_equation','both_sides','negative_coefficient','difference_equation','reverse_BODMAS']},
+ 'Exam-Style Calculations': {
+   'foundation': ['exam_distribute_negative','exam_signed_product','exam_nested_mix','exam_square_scope','exam_roots_nested','exam_root_product'],
+   'advanced': ['exam_fraction_product','exam_fraction_bracket','exam_division_power','exam_roots_fraction','exam_powers_order','exam_negative_brackets'],
+ },
  'Solving Problems with Integers': {
    'foundation':['temperature_change','bank_balance','lift_floors','scores','depth_change','temperature_difference'],
    'advanced':['temperature_reverse','account_sequence','lift_reverse','signed_scoring','depth_comparison','change_combination']},
@@ -60,7 +59,162 @@ def _math(q, result, rationale, working, rule='None.', instruction='Calculate:',
     # working is a list of alternated short explanations and MathJax formulae.
     return q, instruction, int(result), rule, rationale, working, hint
 
+
+def _exam_build(mode):
+    """Original non-calculator, exam-style calculations with verified integer answers.
+
+    All formulae are assembled alongside their integer result. Every calculation
+    has explicit prerequisite steps rather than jumping to the final answer.
+    """
+    a=randint(3,12)
+    b=randint(2,9)
+    c=randint(2,7)
+    instruction='Without using a calculator, calculate:'
+    hint='Identify the first operation using BODMAS. Pay attention to negative signs and brackets.'
+    rule=r'\text{BODMAS and the integer sign rules}'
+
+    def done(q, answer, reason, steps, formula=rule, extra_hint=hint):
+        return _math(q, answer, reason, steps, formula, instruction, extra_hint)
+
+    if mode=='exam_distribute_negative':
+        # Original analogue of calculating a multiplier outside a signed bracket.
+        factor=randint(4,18)
+        left=-randint(12,45)
+        right=randint(5,18)
+        ans=factor*(left+right)
+        q=rf'{factor}({left}+{right})'
+        return done(q,ans,'Use the distributive property or simplify inside the brackets first.',[
+            'Multiply the number outside the brackets by each term.',
+            mathjax(rf'{factor}({left}+{right})=({factor*left})+{factor*right}'),
+            'Add the signed products.',mathjax(rf'={ans}')],
+            r'a(b+c)=ab+ac')
+
+    if mode=='exam_signed_product':
+        first=-a; second=-b
+        ans=-(a*b)
+        q=rf'-({first})\times({second})'
+        return done(q,ans,'The negative sign outside the first bracket reverses its sign. A positive multiplied by a negative is negative.',[
+            'Simplify the negative of a negative integer.', mathjax(rf'-({first})={a}'),
+            'Multiply using the integer sign rule.', mathjax(rf'{a}\times({second})={ans}')],
+            r'-(-a)=a\quad\text{and}\quad (+a)(-b)=-ab')
+
+    if mode=='exam_nested_mix':
+        factor=-randint(2,8)
+        inner=-randint(3,16)
+        added=randint(1,11)
+        outer=randint(4,20)
+        product=factor*(inner+added)
+        ans=product+outer
+        q=rf'{factor}({inner}+{added})+{outer}'
+        return done(q,ans,'Calculate the bracket, multiply by the signed factor and then add.',[
+            'Simplify inside the brackets.',mathjax(rf'{inner}+{added}={inner+added}'),
+            'Multiply.',mathjax(rf'{factor}\times({inner+added})={product}'),
+            'Add the remaining term.',mathjax(rf'{product}+{outer}={ans}')])
+
+    if mode=='exam_square_scope':
+        # Tests the important difference between -(-a)^2 and (-a)^2.
+        ans=-(a*a)+b*b
+        q=rf'-(-{a})^2+(-{b})^2'
+        return done(q,ans,'Square the negative bases first, then apply the subtraction sign outside the first square.',[
+            'Evaluate each square.',mathjax(rf'(-{a})^2={a*a}\qquad(-{b})^2={b*b}'),
+            'Apply the leading minus sign and combine.',mathjax(rf'-{a*a}+{b*b}={ans}')],
+            r'(-a)^2=a^2\quad\text{but}\quad -(-a)^2=-a^2')
+
+    if mode=='exam_roots_nested':
+        m=randint(2,11); n=randint(2,7)
+        ans=m+n
+        q=rf'\sqrt{{{m*m}}}-\sqrt[3]{{{-n*n*n}}}'
+        return done(q,ans,'Evaluate the principal square root and the signed cube root before subtracting.',[
+            'Find each root.',mathjax(rf'\sqrt{{{m*m}}}={m}\qquad\sqrt[3]{{{-n*n*n}}}=-{n}'),
+            'Subtract the negative cube root.',mathjax(rf'{m}-(-{n})={ans}')],
+            r'\sqrt{a^2}=|a|\quad\text{and}\quad\sqrt[3]{(-b)^3}=-b')
+
+    if mode=='exam_root_product':
+        m=randint(5,13); n=randint(2,5); t=randint(2,6)
+        ans=m-n*t
+        q=rf'\sqrt{{{m*m}}}-\sqrt{{{n*n}}}\times\sqrt[3]{{{t*t*t}}}'
+        return done(q,ans,'Evaluate the roots, multiply, then subtract in BODMAS order.',[
+            'Evaluate the roots.',mathjax(rf'\sqrt{{{m*m}}}={m},\ \sqrt{{{n*n}}}={n},\ \sqrt[3]{{{t*t*t}}}={t}'),
+            'Multiply before subtracting.',mathjax(rf'{m}-{n}\times{t}={m}-{n*t}={ans}')])
+
+    if mode=='exam_fraction_product':
+        den=randint(3,8); quotient=randint(-7,-2)
+        numerator=den*quotient
+        factor=-randint(2,6)
+        coefficient=-randint(2,5)
+        inside=randint(2,8)
+        correction=numerator-coefficient*inside
+        # Numerator shows multiplication followed by addition/subtraction.
+        q=rf'\dfrac{{{coefficient}({inside})+({correction})}}{{{den+4}+(-4)}}\times({factor})'
+        ans=quotient*factor
+        return done(q,ans,'Calculate the numerator and denominator separately, simplify the fraction, then multiply.',[
+            'Evaluate the numerator.',mathjax(rf'{coefficient}\times{inside}+({correction})={numerator}'),
+            'Evaluate the denominator.',mathjax(rf'{den+4}+(-4)={den}'),
+            'Divide, then multiply.',mathjax(rf'\dfrac{{{numerator}}}{{{den}}}\times({factor})=({quotient})\times({factor})={ans}')])
+
+    if mode=='exam_fraction_bracket':
+        den=randint(2,8)
+        quotient=randint(2,9)
+        factor=-randint(2,7)
+        numerator=den*quotient
+        x=randint(3,10)
+        y=numerator-x
+        sign = f'+{y}' if y >= 0 else str(y)
+        q=rf'\dfrac{{({x}{sign})}}{{{den+3}-3}}\times({factor})'
+        ans=quotient*factor
+        return done(q,ans,'Evaluate each bracket, divide the numerator by the denominator and apply the negative multiplier.',[
+            'Simplify the numerator and denominator.', mathjax(rf'{x}+{y}={numerator}\qquad {den+3}-3={den}'),
+            'Calculate the quotient.',mathjax(rf'\dfrac{{{numerator}}}{{{den}}}={quotient}'),
+            'Multiply by the negative factor.',mathjax(rf'{quotient}\times({factor})={ans}')])
+
+    if mode=='exam_division_power':
+        num=randint(2,8)
+        den=randint(2,6)
+        power=num*den
+        k=randint(2,5)
+        ans=-num+k*k
+        q=rf'\dfrac{{-({power})}}{{{den}}}+(-{k})^2'
+        return done(q,ans,'Calculate division and the square separately, then add.',[
+            'Divide the negative number by the positive number.',mathjax(rf'\dfrac{{-{power}}}{{{den}}}=-{num}'),
+            'Square the negative integer.',mathjax(rf'(-{k})^2={k*k}'),
+            'Add the results.',mathjax(rf'-{num}+{k*k}={ans}')])
+
+    if mode=='exam_roots_fraction':
+        root=randint(3,11)
+        den=randint(2,7)
+        cube=randint(2,7)
+        square1=root*root*den
+        ans=root+cube
+        q=rf'\sqrt{{\dfrac{{{square1}}}{{{den}}}}}-\sqrt[3]{{{-cube*cube*cube}}}'
+        return done(q,ans,'Divide inside the square root, evaluate both roots, and subtract the negative cube root.',[
+            'Simplify the fraction under the square root.',mathjax(rf'\dfrac{{{square1}}}{{{den}}}={root*root}'),
+            'Evaluate the square and cube roots.',mathjax(rf'\sqrt{{{root*root}}}={root}\qquad\sqrt[3]{{{-cube*cube*cube}}}=-{cube}'),
+            'Subtract the negative.',mathjax(rf'{root}-(-{cube})={ans}')])
+
+    if mode=='exam_powers_order':
+        square=randint(2,6); cube=randint(2,4); root=randint(3,10)
+        ans=root+square*square-cube*cube*cube
+        q=rf'\sqrt{{{root*root}}}+{square}^2-{cube}^3'
+        return done(q,ans,'Calculate the square root and powers before combining the terms.',[
+            'Evaluate the root and powers.',mathjax(rf'\sqrt{{{root*root}}}={root},\quad {square}^2={square*square},\quad {cube}^3={cube*cube*cube}'),
+            'Add and subtract.',mathjax(rf'{root}+{square*square}-{cube*cube*cube}={ans}')])
+
+    if mode=='exam_negative_brackets':
+        m=randint(3,8); n=randint(3,9); k=randint(2,7)
+        first=m*(-n+k)
+        second=-n*(-m)
+        ans=first-second
+        q=rf'{m}((-{n})+{k})-(-{n})\times(-{m})'
+        return done(q,ans,'First simplify the bracket and multiply. Then subtract the product of two negative numbers.',[
+            'Simplify the bracket.',mathjax(rf'(-{n})+{k}={-n+k}'),
+            'Multiply each part.',mathjax(rf'{m}\times({-n+k})={first}\qquad(-{n})(-{m})={second}'),
+            'Subtract the two results.',mathjax(rf'{first}-{second}={ans}')])
+
+    raise ValueError(f'Unknown exam-style question structure: {mode}')
+
 def _build(skill, mode, level):
+    if mode.startswith("exam_"):
+        return _exam_build(mode)
     advanced=level=='advanced'
     a=randint(3,25); b=randint(3,17); c=randint(2,9)
     neg=-a; negb=-b
