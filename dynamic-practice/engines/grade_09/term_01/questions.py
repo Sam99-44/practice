@@ -970,10 +970,12 @@ def _exp_question(skill, mode, level):
         return out(q,3,'An odd exponent of a negative base gives a negative result.',steps1('Multiply three negative bases.',rf'(-{b})^3=-{b**3}',r'x=3'),r'(-a)^{2n+1}<0',instruction)
 
     if skill == 'Comparing and Ordering Powers':
-        instruction='Determine the requested number:'
+        instruction='Without using a calculator, calculate:'
         if mode == 'greater_value':
-            a=b**n; c=b**(n+1);q=rf'\max({b}^{n},\ {b}^{n+1})'
-            return out(q,c,'For positive bases greater than one, a larger exponent gives a larger power.',steps1('Evaluate and compare.',rf'{b}^{n}={a},\quad {b}^{n+1}={c}',rf'\max({a},{c})={c}'),r'b^{n+1}>b^n\quad(b>1)',instruction)
+            a=b**n; c=b**(n+1)
+            # An examination question asks learners to compare powers, not evaluate a programming function.
+            q=rf'{b}^{n}\quad\text{{and}}\quad {b}^{n+1}'
+            return out(q,c,'Both powers have the same positive base. Compare their exponents, then calculate the larger power.',steps1('Calculate the value of each power.',rf'{b}^{n}={a}\quad\text{{and}}\quad {b}^{n+1}={c}','Compare the two values and identify the larger one.',rf'{c}>{a}\quad\therefore\quad\boxed{{{c}}}'),r'b^r<b^s\ \text{for }b>1,\ r<s','Without using a calculator, determine the value of the larger expression:')
         if mode == 'difference_of_powers':
             a=b**n;c=b**(n+1);q=rf'{b}^{n+1}-{b}^{n}'
             return out(q,c-a,'Calculate both powers before subtracting.',steps1('Evaluate the two powers.',rf'{c}-{a}={c-a}'),r'\text{Evaluate powers before subtraction.}')
@@ -999,8 +1001,8 @@ def _exp_question(skill, mode, level):
         if mode == 'power_gap':
             q=rf'{b}^{n+2}\div {b}^{n}'
             return out(q,b*b,'Dividing powers with the same nonzero base subtracts their exponents.',steps1('Subtract the exponents.',rf'{b}^{{{n+2}-{n}}}={b}^2={b*b}'),r'a^m\div a^n=a^{m-n}')
-        q=rf'\text{{Middle value of }}{b}^{n},\ {b}^{n+1},\ {b}^{n+2}'
-        return out(q,b**(n+1),'These powers increase with their exponents, so the middle exponent gives the middle value.',steps1('Order the three powers.',rf'{b**n}<{b**(n+1)}<{b**(n+2)}'),r'b^r<b^s\ \text{for}\ b>1,\ r<s')
+        q=rf'{b}^{n};\quad {b}^{n+1};\quad {b}^{n+2}'
+        return out(q,b**(n+1),'Arrange the powers in ascending order. The middle expression is the second value.',steps1('Calculate the three powers.',rf'{b}^{n}={b**n};\quad {b}^{n+1}={b**(n+1)};\quad {b}^{n+2}={b**(n+2)}','Identify the value between the smallest and largest.',rf'{b**n}<{b**(n+1)}<{b**(n+2)}'),r'b^r<b^s\ \text{for }b>1,\ r<s','Without using a calculator, determine the value of the middle term:')
 
     if skill == 'Laws of Exponents':
         instruction='Simplify, then enter the numerical value:'
