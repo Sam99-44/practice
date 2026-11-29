@@ -102,7 +102,7 @@ export default function createDynamicPracticeRoutes(authRequired, _adminOnly) {
       ) ||
       !["8", "9", "10"].includes(grade) ||
       !["foundation", "advanced"].includes(level) ||
-      !["auto", "mcq", "text"].includes(question_type)
+      !["auto", "mcq", "text", "true_false", "dropdown"].includes(question_type)
     ) {
       return res.status(400).json({ message: "Invalid practice selection." });
     }
