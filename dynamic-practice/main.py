@@ -96,7 +96,7 @@ def generate_question(
     topic: str = 'Factorisation',
     level: Literal['foundation', 'advanced'] = 'foundation',
     skill: str = 'Mixed Practice',
-    question_type: Literal['auto', 'mcq', 'text'] = 'auto',
+    question_type: Literal['auto', 'mcq', 'text', 'true_false', 'dropdown'] = 'auto',
 ):
     response.headers['Cache-Control'] = 'no-store'
     if topic not in CATALOG.get(grade, []):
@@ -130,19 +130,23 @@ def generate_question(
     # Only generators which actually supply fully valid MCQs can produce them.
     # Other topic engines remain typed-answer until updated; never invent choices.
     is_mcq = kind == 'mcq'
+    display_type = private.get('display_type', 'mcq') if is_mcq else 'text'
     options = None
     if is_mcq:
         options = private.get('mcq_options')
         correct_choice = private.get('correct_choice')
-        if not isinstance(options, list) or len(options) != 6:
-            raise HTTPException(500, 'MCQ generator did not supply six answer options.')
+        expected_count = {'mcq': 6, 'true_false': 2, 'dropdown': 4}.get(display_type)
+        if not isinstance(options, list) or expected_count is None or len(options) != expected_count:
+            raise HTTPException(500, 'Question generator supplied an invalid number of options.')
         letters = [item.get('value') for item in options if isinstance(item, dict)]
-        if letters != list('ABCDEF') or correct_choice not in letters:
-            raise HTTPException(500, 'MCQ generator returned invalid answer options.')
+        if letters != list('ABCDEF')[:expected_count] or correct_choice not in letters:
+            raise HTTPException(500, 'Question generator returned invalid answer options.')
         if any(not isinstance(item.get('mathjax'), str) or not item['mathjax'] for item in options):
-            raise HTTPException(500, 'MCQ generator returned an empty answer option.')
-        # Public object contains only display information; correct_choice stays private.
-        options = [{'value': item['value'], 'mathjax': item['mathjax']} for item in options]
+            raise HTTPException(500, 'Question generator returned an empty answer option.')
+        options = [
+            {'value': item['value'], 'mathjax': item['mathjax'], 'label': item.get('label', item['value'])}
+            for item in options
+        ]
 
     question_id = str(uuid4())
     now = time.monotonic()
@@ -177,8 +181,8 @@ def generate_question(
         'practice_category': 'dynamic',
         'practice_level': level,
         'difficulty': 'moderate' if level == 'advanced' else 'easy',
-        'type': 'mcq' if is_mcq else 'text',
-        'question_type': 'mcq' if is_mcq else 'text',
+        'type': display_type,
+        'question_type': display_type,
         'points': 2,
         'instruction': instruction,
         'question': q,
