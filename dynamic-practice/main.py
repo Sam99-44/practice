@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from engines import mathjax
 from engines import factorisation
 from engines.grade_08.term_01 import questions as grade8_term1
+from engines.grade_09.term_01 import questions as grade9_term1
 from engines.marking import mark_answer
 
 app = FastAPI(
@@ -66,7 +67,12 @@ class Submission(BaseModel):
 
 
 # Grade 8 Term 1 is controlled by the official ATP topic/subtopic list.
-CATALOG = {8: list(grade8_term1.TOPICS), 10: ['Factorisation']}
+CATALOG = {8: list(grade8_term1.TOPICS), 9: list(grade9_term1.TOPICS), 10: ['Factorisation']}
+SKILLS_BY_GRADE = {
+    '8': grade8_term1.TOPICS,
+    '9': grade9_term1.TOPICS,
+    '10': {'Factorisation': ['Trinomials', 'Difference of Two Squares']},
+}
 SKILLS = {'Factorisation': ['Trinomials', 'Difference of Two Squares'], **grade8_term1.TOPICS}
 ENGINES = {'Factorisation': factorisation, **{name: grade8_term1 for name in grade8_term1.TOPICS}}
 
@@ -78,7 +84,8 @@ def catalog():
 
 @app.get('/api/mathematics/skills')
 def skill_catalog():
-    return SKILLS
+    # Backward compatible, with grade-aware lists for identically named topics.
+    return {**SKILLS, 'by_grade': SKILLS_BY_GRADE}
 
 
 @app.get('/api/mathematics/generate')
@@ -94,12 +101,18 @@ def generate_question(
     response.headers['Cache-Control'] = 'no-store'
     if topic not in CATALOG.get(grade, []):
         raise HTTPException(400, 'Choose a supported grade and topic.')
-    if skill != 'Mixed Practice' and skill not in SKILLS[topic]:
+    grade_skills = SKILLS_BY_GRADE[str(grade)][topic]
+    if skill != 'Mixed Practice' and skill not in grade_skills:
         raise HTTPException(400, 'Choose a supported subtopic.')
 
-    selected = choice(SKILLS[topic]) if skill == 'Mixed Practice' else skill
+    selected = choice(grade_skills) if skill == 'Mixed Practice' else skill
     # Grade 8 Term 1 uses its own grade/term package; Grade 10 remains in engines/factorisation.py.
-    if topic in grade8_term1.TOPICS:
+    if grade == 9 and topic in grade9_term1.TOPICS:
+        requested_type = None if question_type == 'auto' else question_type
+        q, instruction, kind, value, private, hint = grade9_term1.generate(
+            level, selected, question_type=requested_type, topic=topic
+        )
+    elif grade == 8 and topic in grade8_term1.TOPICS:
         requested_type = None if question_type == 'auto' else question_type
         q, instruction, kind, value, private, hint = grade8_term1.generate(
             level, selected, question_type=requested_type, topic=topic
