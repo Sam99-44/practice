@@ -3,8 +3,9 @@ from threading import Lock
 from math import isqrt
 from fractions import Fraction
 from ... import mathjax, sections
+from . import algebraic_expressions
 
-TOPICS = {'Integers': [
+TOPICS = {'Algebraic Expressions': algebraic_expressions.TOPICS, 'Integers': [
     'Properties of Integers',
     'Addition and Subtraction',
     'Multiplication and Division',
@@ -670,15 +671,91 @@ def _build(skill, mode, level):
         return _word_problem(mode, level)
     raise ValueError(f'No question family for {skill}/{mode}')
 
+
+
+def _integer_distractors(answer, count):
+    """Numerically different, plausible integer distractors for a given exact result."""
+    from random import sample
+    offsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6,
+               8, -8, 10, -10, 12, -12]
+    candidates = [answer + n for n in offsets]
+    if -answer != answer:
+        candidates.append(-answer)
+    if answer != 0:
+        candidates.extend((answer * 2, answer // 2))
+    candidates = list(dict.fromkeys(x for x in candidates if x != answer))
+    return sample(candidates, count)
+
+
+def _integer_true_false(skill, mode, question, value, formula, reason, steps, hint):
+    """A genuine test-style assertion about the generated integer question."""
+    is_correct = choice((True, False))
+    claimed = value if is_correct else choice(_integer_distractors(value, 5))
+    if skill == 'Solving Problems with Integers':
+        instruction = (f'A learner obtains {claimed} as the answer to the following word problem. '
+                       'Determine whether the learner is correct:')
+    elif skill == 'Missing Values and Equations':
+        instruction = (f'A learner claims that x = {claimed} satisfies the equation. '
+                       'Determine whether the statement is true or false:')
+    else:
+        instruction = (f'A learner calculates the value of the following expression as {claimed}. '
+                       'Determine whether the statement is true or false:')
+    answer = r'\text{True}' if is_correct else r'\text{False}'
+    calculations = list(steps) + [
+        'Compare the calculated value with the learner\'s answer.',
+        mathjax(rf'{value} {"=" if is_correct else r"\ne"} {claimed}'),
+        'The statement is ' + ('true.' if is_correct else 'false.'),
+    ]
+    private = {
+        'answer': answer, 'answer_mathjax': mathjax(answer),
+        'solution': sections(question, formula, reason, calculations, answer),
+        'display_type': 'true_false',
+        'mcq_options': [
+            {'value': 'A', 'mathjax': mathjax(r'\text{True}'), 'label': 'True'},
+            {'value': 'B', 'mathjax': mathjax(r'\text{False}'), 'label': 'False'},
+        ],
+        'correct_choice': 'A' if is_correct else 'B',
+    }
+    return question, instruction, 'mcq', value, private, hint
+
+
+def _integer_dropdown(skill, mode, question, instruction, value, formula, reason, steps, hint):
+    """Four-answer dropdown using the same secure selection marker as MCQs."""
+    candidates = [value] + _integer_distractors(value, 3)
+    shuffle(candidates)
+    private = {
+        'answer': str(value), 'answer_mathjax': mathjax(str(value)),
+        'solution': sections(question, formula, reason, steps, str(value)),
+        'display_type': 'dropdown',
+        'mcq_options': [
+            {'value': letter, 'mathjax': mathjax(str(v)), 'label': str(v)}
+            for letter, v in zip('ABCD', candidates)
+        ],
+        'correct_choice': 'ABCD'[candidates.index(value)],
+    }
+    if skill == 'Missing Values and Equations':
+        prompt = 'Determine the value of x that makes the equation true. Select your answer:'
+    elif skill == 'Solving Problems with Integers':
+        prompt = 'Solve the following word problem and select the correct answer:'
+    else:
+        prompt = 'Without using a calculator, calculate and select the correct answer:'
+    return question, prompt, 'mcq', value, private, hint
+
 def generate(level, skill, question_type=None, topic='Integers'):
     if topic not in TOPICS or skill not in TOPICS[topic]:
         raise ValueError('Unsupported Grade 9 Term 1 topic or subtopic.')
     if level not in ('foundation','advanced') or question_type not in (None,'text','mcq','true_false','dropdown'):
         raise ValueError('Unsupported practice level or question type.')
+    if topic == 'Algebraic Expressions':
+        return algebraic_expressions.generate(level, skill, question_type=question_type, topic=topic)
     if topic == 'Exponents':
         return _generate_exponents(level, skill, question_type)
     mode=_mode(skill, level)
     question,instruction,value,formula,reason,steps,hint=_build(skill,mode,level)
+    if question_type == 'true_false':
+        return _integer_true_false(skill, mode, question, value, formula, reason, steps, hint)
+    if question_type == 'dropdown':
+        return _integer_dropdown(skill, mode, question, instruction, value, formula, reason, steps, hint)
     answer=str(value)
     private={
         'answer':answer,
