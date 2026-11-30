@@ -3,9 +3,333 @@ from threading import Lock
 from math import isqrt
 from fractions import Fraction
 from ... import mathjax, sections
-from . import algebraic_expressions
 
-TOPICS = {'Algebraic Expressions': algebraic_expressions.TOPICS, 'Integers': [
+                                                                                
+                                                                 
+"""Grade 9 Term 01 — Algebraic Expressions question families.
+
+API contract: generate(level, skill, question_type=None, topic='Algebraic Expressions')
+returns (question, instruction, kind, value, private, hint).
+
+Typed questions intentionally ask for a number, coefficient or value; symbolic
+simplification uses the existing six-choice MCQ marker. No symbolic keyboard or
+new answer-validation rules are required.
+"""
+from random import randint, choice, shuffle
+from threading import Lock
+from sympy import symbols, expand, latex, simplify, sqrt, Integer
+_algebra_x, _algebra_y, _algebra_a, _algebra_b = symbols('x y a b')
+_algebra_TOPICS = ['Algebraic Language', 'Properties of Operations', 'Combining Like Terms', 'Multiplication of Algebraic Expressions', 'Dividing Polynomials by Integers and Monomials', 'Products and Squares of Binomials', 'Substitution into Algebraic Expressions', 'Equivalent Algebraic Expressions', 'Squares, Cubes and Roots of Monomials', 'Exam-Style Mixed Algebra']
+_algebra_FAMILIES = {'Algebraic Language': ['identify_coefficient', 'identify_constant', 'translate_sum', 'translate_product', 'evaluate_worded'], 'Properties of Operations': ['distribute', 'associate', 'commute', 'factor_common', 'distribute_negative'], 'Combining Like Terms': ['sum_linear', 'subtract_linear', 'sum_quadratic', 'nested_like_terms', 'two_variables'], 'Multiplication of Algebraic Expressions': ['monomial_times_binomial', 'monomial_times_trinomial', 'two_brackets', 'two_variable_product', 'signed_distribution'], 'Dividing Polynomials by Integers and Monomials': ['divide_integer', 'divide_x', 'divide_xy', 'cancel_common_factor', 'divide_monomial_powers'], 'Products and Squares of Binomials': ['square_sum', 'square_difference', 'conjugates', 'two_linear_factors', 'cross_terms'], 'Substitution into Algebraic Expressions': ['single_variable', 'two_variables', 'three_variables', 'bracketed_substitution', 'evaluate_after_simplify'], 'Equivalent Algebraic Expressions': ['equivalent_expand', 'equivalent_group', 'equivalent_subtract', 'equivalent_factor', 'compare_two_forms'], 'Squares, Cubes and Roots of Monomials': ['square_monomial', 'cube_monomial', 'root_positive', 'root_perfect_square', 'square_brackets'], 'Exam-Style Mixed Algebra': ['expand_simplify', 'division_simplify', 'two_bracket_combination', 'substitute_after_expand', 'quadratic_simplify']}
+_algebra_lock = Lock()
+_algebra_decks = {}
+
+def _algebra_mode(skill, level):
+    with _algebra_lock:
+        key = (skill, level)
+        if not _algebra_decks.get(key):
+            modes = list(_algebra_FAMILIES[skill])
+            shuffle(modes)
+            _algebra_decks[key] = modes
+        return _algebra_decks[key].pop()
+
+def _algebra_tex(expr):
+    return latex(expr)
+
+def _algebra_render(expr):
+    return mathjax(_algebra_tex(expr))
+
+def _algebra_different_options(correct, var=_algebra_x):
+                                                                          
+    offsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] if not getattr(correct, 'free_symbols', set()) else [1, -1, 2, -2, 3, -3, var, -var, 2 * var, -2 * var, var ** 2, -var ** 2, 2 * var ** 2, -2 * var ** 2, 5, -5, var + 1]
+    shuffle(offsets)
+    options = [expand(correct)]
+    for delta in offsets:
+        option = expand(correct + delta)
+        if not any((simplify(option - prior) == 0 for prior in options)):
+            options.append(option)
+        if len(options) == 6:
+            break
+    if len(options) != 6:
+        raise ValueError('Could not create six distinct options')
+    shuffle(options)
+    return options
+
+def _algebra_question(skill, mode, level):
+                                                                                       
+    advanced = level == 'advanced'
+    k = randint(2, 7 if advanced else 5)
+    m = randint(2, 7 if advanced else 5)
+    n = randint(1, 8)
+    s = choice([-1, 1])
+    instruction = 'Simplify the following expression fully:'
+    rule = 'None.'
+    hint = 'Identify like terms and apply the correct algebraic operation.'
+    if skill == 'Algebraic Language':
+        instruction = 'Which expression represents the statement correctly?'
+        if mode == 'identify_coefficient':
+            expr = k * _algebra_x + n
+            instruction = 'Determine the coefficient of x in the expression:'
+            solution = Integer(k)
+            return (_algebra_tex(expr), instruction, solution, 'None.', 'The coefficient is the number multiplying x.', ['Identify the term containing x.', _algebra_render(k * _algebra_x), 'Read the number multiplying x.', _algebra_render(solution)], 'Look at the number multiplying the variable.')
+        if mode == 'identify_constant':
+            expr = k * _algebra_x - n
+            solution = Integer(-n)
+            instruction = 'Determine the constant term in the expression:'
+            return (_algebra_tex(expr), instruction, solution, 'None.', 'The constant term does not contain a variable.', ['Identify the term without x.', _algebra_render(solution)], 'A constant term has no letter attached.')
+        if mode == 'translate_sum':
+            q = f'\\text{{The sum of {k} times a number x and {n}.}}'
+            expr = k * _algebra_x + n
+        elif mode == 'translate_product':
+            q = f'\\text{{Multiply the sum of x and {n} by {k}.}}'
+            expr = k * (_algebra_x + n)
+        else:
+            q = f'\\text{{A shop sells x pens at R{k} each and charges R{n} for delivery.}}'
+            expr = k * _algebra_x + n
+        instruction = 'Select the algebraic expression that matches the statement:'
+        steps = ['Translate each part of the statement into algebraic terms.', _algebra_render(expr)]
+        return (q, instruction, expr, 'None.', 'Identify what is multiplied and what is added.', steps, 'Decide which operations are described by the words.')
+    if skill == 'Properties of Operations':
+        if mode == 'distribute':
+            raw = k * (_algebra_x + n)
+            rule = 'a(b+c)=ab+ac'
+        elif mode == 'associate':
+            raw = k * (_algebra_x + m + n)
+            rule = '(a+b)+c=a+(b+c)'
+        elif mode == 'commute':
+            raw = k * _algebra_x + n * _algebra_x
+            rule = 'ab=ba'
+        elif mode == 'factor_common':
+            raw = k * m * _algebra_x + k * n
+            rule = 'ab+ac=a(b+c)'
+        else:
+            raw = -k * (_algebra_x - n)
+            rule = 'a(b-c)=ab-ac'
+        target = expand(raw)
+        if mode == 'factor_common':
+            instruction = 'Select the expression equivalent to the following expression:'
+            target = k * (m * _algebra_x + n)
+            steps = ['Identify the common factor.', _algebra_render(k), 'Divide each term by this factor.', _algebra_render(target)]
+        else:
+            steps = ['Apply the relevant property of operations.', _algebra_render(raw), 'Simplify the expression.', _algebra_render(target)]
+        if mode == 'distribute':
+            q = f'{k}(x+{n})'
+        elif mode == 'associate':
+            q = f'{k}(x+{m}+{n})'
+        elif mode == 'commute':
+            q = f'{k}x+{n}x'
+        elif mode == 'factor_common':
+            q = f'{k * m}x+{k * n}'
+        else:
+            q = f'-{k}(x-{n})'
+        return (q, instruction, target, rule, 'Use the correct operation property to rewrite the expression.', steps, 'Look for a common factor or brackets to expand.')
+    if skill == 'Combining Like Terms':
+        if mode == 'sum_linear':
+            raw = k * _algebra_x + n + (m * _algebra_x - s * n)
+        elif mode == 'subtract_linear':
+            raw = k * _algebra_x + n - (m * _algebra_x - s * n)
+        elif mode == 'sum_quadratic':
+            raw = k * _algebra_x ** 2 + n * _algebra_x - 3 + (m * _algebra_x ** 2 - s * _algebra_x + 2)
+        elif mode == 'nested_like_terms':
+            raw = k * _algebra_x + (m * _algebra_x - (n * _algebra_x - 2))
+        else:
+            raw = k * _algebra_x + m * _algebra_y + (n * _algebra_x - 2 * _algebra_y)
+        target = expand(raw)
+        if mode == 'sum_linear':
+            q = f'({k}x+{n})+({m}x-({s * n}))'
+        elif mode == 'subtract_linear':
+            q = f'({k}x+{n})-({m}x-({s * n}))'
+        elif mode == 'sum_quadratic':
+            q = f'({k}x^2+{n}x-3)+({m}x^2-{s}x+2)'
+        elif mode == 'nested_like_terms':
+            q = f'{k}x+({m}x-({n}x-2))'
+        else:
+            q = f'({k}x+{m}y)+({n}x-2y)'
+        return (q, instruction, target, 'None.', 'Add or subtract the coefficients of terms with the same letters and powers.', ['Remove the brackets, paying attention to subtraction.', _algebra_render(expand(raw)), 'Add like terms.', _algebra_render(target)], 'Group terms with identical variables and powers.')
+    if skill == 'Multiplication of Algebraic Expressions':
+        if mode == 'monomial_times_binomial':
+            raw = k * _algebra_x * (m * _algebra_x + n)
+        elif mode == 'monomial_times_trinomial':
+            raw = k * _algebra_x * (m * _algebra_x ** 2 + n * _algebra_x - 2)
+        elif mode == 'two_brackets':
+            raw = (_algebra_x + k) * (_algebra_x - n)
+        elif mode == 'two_variable_product':
+            raw = k * _algebra_x * _algebra_y * (m * _algebra_x + n * _algebra_y)
+        else:
+            raw = -k * _algebra_x * (_algebra_x - n)
+        target = expand(raw)
+        return (_algebra_tex(raw), 'Expand the brackets and simplify:', target, 'a(b+c)=ab+ac', 'Multiply each term in one bracket by every required term in the other bracket.', ['Expand the brackets.', _algebra_render(raw), 'Multiply the terms and add like terms.', _algebra_render(target)], 'Remember that every term inside a bracket must be multiplied.')
+    if skill == 'Dividing Polynomials by Integers and Monomials':
+        if mode == 'divide_integer':
+            divisor = Integer(k)
+            target = m * _algebra_x + n
+            raw = divisor * target
+        elif mode == 'divide_x':
+            divisor = k * _algebra_x
+            target = m * _algebra_x + n
+            raw = divisor * target
+        elif mode == 'divide_xy':
+            divisor = k * _algebra_x * _algebra_y
+            target = m * _algebra_x + n * _algebra_y
+            raw = divisor * target
+        elif mode == 'cancel_common_factor':
+            divisor = k * _algebra_x
+            target = m * _algebra_x ** 2 + n * _algebra_x + 2
+            raw = divisor * target
+        else:
+            divisor = k * _algebra_x ** 2
+            target = m * _algebra_x ** 2 + n * _algebra_x
+            raw = divisor * target
+        numerator = expand(raw)
+        q = f'\\frac{{{_algebra_tex(numerator)}}}{{{_algebra_tex(divisor)}}}'
+        return (q, 'Simplify by dividing every term:', expand(target), '\\frac{a+b}{c}=\\frac{a}{c}+\\frac{b}{c}', 'Divide each term in the numerator by the same monomial.', ['Split the numerator into separate terms and divide.', mathjax(q), 'Cancel common numerical and algebraic factors.', _algebra_render(target)], 'Divide the coefficients and subtract exponents of like bases.')
+    if skill == 'Products and Squares of Binomials':
+        if mode == 'square_sum':
+            raw = (_algebra_x + k) ** 2
+            rule = '(a+b)^2=a^2+2ab+b^2'
+        elif mode == 'square_difference':
+            raw = (_algebra_x - k) ** 2
+            rule = '(a-b)^2=a^2-2ab+b^2'
+        elif mode == 'conjugates':
+            raw = (_algebra_x + k) * (_algebra_x - k)
+            rule = '(a+b)(a-b)=a^2-b^2'
+        elif mode == 'two_linear_factors':
+            raw = (k * _algebra_x + n) * (_algebra_x - m)
+            rule = '(a+b)(c+d)=ac+ad+bc+bd'
+        else:
+            raw = (_algebra_x + k) * (_algebra_x + m)
+            rule = '(a+b)(c+d)=ac+ad+bc+bd'
+        target = expand(raw)
+        return (_algebra_tex(raw), 'Expand and simplify fully:', target, rule, 'Multiply each term correctly; the middle terms must not be omitted.', ['Write the full product.', _algebra_render(raw), 'Expand and add like terms.', _algebra_render(target)], 'Remember to include both cross products.')
+    if skill == 'Substitution into Algebraic Expressions':
+        q, instr, result, formula, reason, steps, hint = _algebra_numeric_task(skill, mode, level)
+        return (q, instr.replace('Evaluate the following expression', 'Select the value of the following expression'), Integer(result), formula, reason, steps, hint)
+    if skill == 'Equivalent Algebraic Expressions':
+        if mode == 'equivalent_expand':
+            raw = k * (_algebra_x + n)
+        elif mode == 'equivalent_group':
+            raw = k * _algebra_x + n * _algebra_x + (m * _algebra_x - 2)
+        elif mode == 'equivalent_subtract':
+            raw = k * _algebra_x + n - (m * _algebra_x - n)
+        elif mode == 'equivalent_factor':
+            raw = k * m * _algebra_x + k * n
+        else:
+            raw = (_algebra_x + k) * (_algebra_x - n)
+        target = expand(raw)
+        return (_algebra_tex(raw), 'Select an equivalent simplified expression:', target, 'None.', 'Equivalent expressions have the same value for all allowed values of the variable.', ['Expand brackets if necessary.', _algebra_render(raw), 'Add like terms.', _algebra_render(target)], 'Two expressions are equivalent when they simplify to the same result.')
+    if skill == 'Squares, Cubes and Roots of Monomials':
+        if mode == 'square_monomial':
+            raw = (k * _algebra_x) ** 2
+            target = k * k * _algebra_x * _algebra_x
+        elif mode == 'cube_monomial':
+            raw = (k * _algebra_x) ** 3
+            target = k ** 3 * _algebra_x ** 3
+        elif mode == 'root_positive':
+            raw = sqrt(k * k * _algebra_x * _algebra_x)
+            target = k * _algebra_x
+        elif mode == 'root_perfect_square':
+            raw = sqrt((k * _algebra_x + n) ** 2)
+            target = k * _algebra_x + n
+        else:
+            raw = (k * _algebra_x - n) ** 2
+            target = expand(raw)
+        if mode in ('root_positive', 'root_perfect_square'):
+            instruction = 'Simplify the following expression, given that x is positive:'
+            reason = 'The principal square root is non-negative; here x is positive.'
+        else:
+            reason = 'Apply the power to the coefficient and the variable, or expand the brackets.'
+        return (_algebra_tex(raw), instruction, expand(target), 'None.', reason, ['Apply the square, cube or square-root rule.', _algebra_render(raw), 'Simplify the expression.', _algebra_render(expand(target))], 'Pay attention to brackets and the power of each factor.')
+    if skill == 'Exam-Style Mixed Algebra':
+        if mode == 'expand_simplify':
+            raw = (k * _algebra_x + n) * (_algebra_x - m) + m * _algebra_x ** 2
+        elif mode == 'division_simplify':
+            raw = (k * m * _algebra_x ** 2 + k * n * _algebra_x) / (k * _algebra_x)
+        elif mode == 'two_bracket_combination':
+            raw = k * (_algebra_x + n) - m * (_algebra_x - k)
+        elif mode == 'substitute_after_expand':
+            raw = (_algebra_x + k) ** 2 - (_algebra_x - k) ** 2
+        else:
+            raw = k * _algebra_x ** 2 + m * _algebra_x - n - (m * _algebra_x ** 2 - k * _algebra_x + n)
+        target = expand(raw).cancel()
+        return (_algebra_tex(raw), 'Without using a calculator, simplify fully:', target, 'None.', 'Follow the order of operations: expand or divide first, then add like terms.', ['Carry out the bracket or division operations.', _algebra_render(raw), 'Collect and simplify like terms.', _algebra_render(target)], 'Complete each operation before combining like terms.')
+    raise ValueError('Unsupported symbolic question family')
+
+def _algebra_numeric_task(skill, mode, level):
+                                                                                        
+    k = randint(2, 8 if level == 'advanced' else 6)
+    n = randint(2, 9)
+    m = randint(-5, 5)
+    v = randint(-4, 5) or 2
+    if skill == 'Algebraic Language':
+        raw = k * _algebra_x + n if mode != 'identify_constant' else k * _algebra_x - n
+        answer = k if mode != 'identify_constant' else -n
+        name = 'coefficient of x' if mode != 'identify_constant' else 'constant term'
+        return (_algebra_tex(raw), f'Determine the {name} in:', answer, 'None.', f'The {name} is read directly from the expression.', ['Identify the relevant term.', _algebra_render(answer)], 'Find the relevant number in the expression.')
+    if skill == 'Properties of Operations':
+        raw = k * (_algebra_x + n) if mode in ('distribute', 'commute') else k * (_algebra_x - n)
+    elif skill == 'Combining Like Terms':
+        raw = k * _algebra_x + n + (n * _algebra_x + m) if mode != 'subtract_linear' else k * _algebra_x + n - (n * _algebra_x + m)
+    elif skill == 'Multiplication of Algebraic Expressions':
+        raw = k * _algebra_x * (_algebra_x + n) if mode != 'two_brackets' else (_algebra_x + k) * (_algebra_x + n)
+    elif skill == 'Dividing Polynomials by Integers and Monomials':
+        raw = (k * _algebra_x ** 2 + k * n * _algebra_x) / (k * _algebra_x)
+    elif skill == 'Products and Squares of Binomials':
+        raw = (_algebra_x + k) ** 2 if mode != 'conjugates' else (_algebra_x + k) * (_algebra_x - k)
+    elif skill == 'Substitution into Algebraic Expressions':
+        if mode == 'single_variable':
+            raw = k * _algebra_x + n
+        elif mode == 'two_variables':
+            raw = k * _algebra_x + n * _algebra_y
+        elif mode == 'three_variables':
+            raw = k * _algebra_x + n * _algebra_y - _algebra_a
+        elif mode == 'bracketed_substitution':
+            raw = k * (_algebra_x + n * _algebra_y)
+        else:
+            raw = k * (_algebra_x + n) - m * _algebra_x
+    elif skill == 'Equivalent Algebraic Expressions':
+        raw = k * (_algebra_x + n) - k * n if mode != 'compare_two_forms' else (_algebra_x + k) ** 2 - (_algebra_x - k) ** 2
+    elif skill == 'Squares, Cubes and Roots of Monomials':
+        if mode == 'square_monomial':
+            raw = (k * _algebra_x) ** 2
+        elif mode == 'cube_monomial':
+            raw = (k * _algebra_x) ** 3
+        elif mode == 'root_positive':
+            raw = sqrt((k * _algebra_x) ** 2)
+        elif mode == 'root_perfect_square':
+            raw = sqrt((k * _algebra_x + n) ** 2)
+        else:
+            raw = (k * _algebra_x - n) ** 2
+    else:
+        raw = (k * _algebra_x + n) * (_algebra_x - m) - k * _algebra_x ** 2
+    subs = {_algebra_x: v, _algebra_y: randint(1, 4), _algebra_a: randint(1, 4)}
+    result = simplify(raw.subs(subs))
+    if not result.is_Integer:
+        raise ValueError(f'Non-integer numeric question: {result}')
+    given = ',\\ '.join((f'{symbol}={subs[symbol]}' for symbol in (_algebra_x, _algebra_y, _algebra_a) if symbol in raw.free_symbols))
+    q = _algebra_tex(raw)
+    instruction = f'Evaluate the following expression for \\({given}\\):'
+    subs_expr = raw.subs(subs)
+    steps = ['Substitute the given value of each variable.', _algebra_render(subs_expr), 'Follow BODMAS and calculate.', _algebra_render(result)]
+    return (q, instruction, int(result), 'None.', 'Substitute the given numbers into the expression before calculating.', steps, 'Replace each variable with its given number, then calculate in the correct order.')
+
+def _algebra_generate(level, skill, question_type=None, topic='Algebraic Expressions'):
+    if topic != 'Algebraic Expressions' or skill not in _algebra_TOPICS:
+        raise ValueError('Unsupported Grade 9 Algebraic Expressions topic or subtopic.')
+    if level not in ('foundation', 'advanced') or question_type not in (None, 'mcq', 'text'):
+        raise ValueError('Unsupported question type or level.')
+    mode = _algebra_mode(skill, level)
+    if question_type == 'mcq':
+        q, instruction, target, formula, reason, steps, hint = _algebra_question(skill, mode, level)
+        choices = _algebra_different_options(target, var=_algebra_y if skill == 'Combining Like Terms' else _algebra_x)
+        answer = _algebra_tex(target)
+        private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer), 'mcq_options': [{'value': ltr, 'mathjax': mathjax(_algebra_tex(opt))} for ltr, opt in zip('ABCDEF', choices)], 'correct_choice': 'ABCDEF'[next((i for i, opt in enumerate(choices) if simplify(opt - target) == 0))]}
+        return (q, instruction, 'mcq', 0, private, hint)
+    q, instruction, value, formula, reason, steps, hint = _algebra_numeric_task(skill, mode, level)
+    answer = str(value)
+    private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer)}
+    return (q, instruction, 'integer', value, private, hint)
+
+TOPICS = {'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
     'Properties of Integers',
     'Addition and Subtraction',
     'Multiplication and Division',
@@ -25,7 +349,7 @@ TOPICS = {'Algebraic Expressions': algebraic_expressions.TOPICS, 'Integers': [
     'Solving Problems with Exponents',
 ]}
 
-# Each mode is a different task or mathematical method, not just different numbers.
+                                                                                   
 FAMILIES = {
  'Properties of Integers': {
    'foundation':['additive_inverse','zero_identity','multiplicative_identity','commutative_add','associative_add','distributive','subtract_negative'],
@@ -67,16 +391,16 @@ def _signed(n):
     return f'({n})' if n < 0 else str(n)
 
 def _math(q, result, rationale, working, rule='None.', instruction='Calculate:', hint='Apply the sign rules and the order of operations.'):
-    # working is a list of alternated short explanations and MathJax formulae.
+                                                                              
     return q, instruction, int(result), rule, rationale, working, hint
 
 
 def _exam_build(mode):
-    """Original non-calculator, exam-style calculations with verified integer answers.
+                                                                                      
 
-    All formulae are assembled alongside their integer result. Every calculation
-    has explicit prerequisite steps rather than jumping to the final answer.
-    """
+
+
+       
     a=randint(3,12)
     b=randint(2,9)
     c=randint(2,7)
@@ -88,7 +412,7 @@ def _exam_build(mode):
         return _math(q, answer, reason, steps, formula, instruction, extra_hint)
 
     if mode=='exam_distribute_negative':
-        # Original analogue of calculating a multiplier outside a signed bracket.
+                                                                                 
         factor=randint(4,18)
         left=-randint(12,45)
         right=randint(5,18)
@@ -123,7 +447,7 @@ def _exam_build(mode):
             'Add the remaining term.',mathjax(rf'{product}+{outer}={ans}')])
 
     if mode=='exam_square_scope':
-        # Tests the important difference between -(-a)^2 and (-a)^2.
+                                                                    
         ans=-(a*a)+b*b
         q=rf'-(-{a})^2+(-{b})^2'
         return done(q,ans,'Square the negative bases first, then apply the subtraction sign outside the first square.',[
@@ -155,7 +479,7 @@ def _exam_build(mode):
         coefficient=-randint(2,5)
         inside=randint(2,8)
         correction=numerator-coefficient*inside
-        # Numerator shows multiplication followed by addition/subtraction.
+                                                                          
         q=rf'\dfrac{{{coefficient}({inside})+({correction})}}{{{den+4}+(-4)}}\times({factor})'
         ans=quotient*factor
         return done(q,ans,'Calculate the numerator and denominator separately, simplify the fraction, then multiply.',[
@@ -224,9 +548,9 @@ def _exam_build(mode):
     raise ValueError(f'Unknown exam-style question structure: {mode}')
 
 def _word_problem(mode, level):
-    """Distinct real-world reasoning families; each gives its own numerical working."""
+                                                                                       
     def story(lines, answer, reason, calculations, hint, formula='None.'):
-        # Keep prose in its own MathJax text rows; question numbers are not reused as templates.
+                                                                                                
         q = r'\begin{array}{l}' + r'\\'.join(r'\text{' + line + '}' for line in lines) + r'\end{array}'
         steps = []
         for description, expression in calculations:
@@ -674,7 +998,7 @@ def _build(skill, mode, level):
 
 
 def _integer_distractors(answer, count):
-    """Numerically different, plausible integer distractors for a given exact result."""
+                                                                                        
     from random import sample
     offsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6,
                8, -8, 10, -10, 12, -12]
@@ -688,7 +1012,7 @@ def _integer_distractors(answer, count):
 
 
 def _integer_true_false(skill, mode, question, value, formula, reason, steps, hint):
-    """A genuine test-style assertion about the generated integer question."""
+                                                                              
     is_correct = choice((True, False))
     claimed = value if is_correct else choice(_integer_distractors(value, 5))
     if skill == 'Solving Problems with Integers':
@@ -720,7 +1044,7 @@ def _integer_true_false(skill, mode, question, value, formula, reason, steps, hi
 
 
 def _integer_dropdown(skill, mode, question, instruction, value, formula, reason, steps, hint):
-    """Four-answer dropdown using the same secure selection marker as MCQs."""
+                                                                              
     candidates = [value] + _integer_distractors(value, 3)
     shuffle(candidates)
     private = {
@@ -747,7 +1071,7 @@ def generate(level, skill, question_type=None, topic='Integers'):
     if level not in ('foundation','advanced') or question_type not in (None,'text','mcq','true_false','dropdown'):
         raise ValueError('Unsupported practice level or question type.')
     if topic == 'Algebraic Expressions':
-        return algebraic_expressions.generate(level, skill, question_type=question_type, topic=topic)
+        return _algebra_generate(level, skill, question_type=question_type, topic=topic)
     if topic == 'Exponents':
         return _generate_exponents(level, skill, question_type)
     mode=_mode(skill, level)
@@ -764,7 +1088,7 @@ def generate(level, skill, question_type=None, topic='Integers'):
     }
     kind='integer'
     if question_type=='mcq':
-        # Exactly one mathematically correct choice, with five distinct distractors.
+                                                                                    
         distractors=[]
         for offset in (1,-1,2,-2,3,-3,4,-4,5,-5,7,-7,10,-10,12,-12):
             candidate=value+offset
@@ -778,7 +1102,7 @@ def generate(level, skill, question_type=None, topic='Integers'):
     return question,instruction,kind,value,private,hint
 
 
-# Grade 9 Term 01 — Exponents. Separate teaching families, rotating per worker.
+                                                                               
 EXPONENT_TOPICS = [
     'Writing Numbers in Exponential Form',
     'Comparing and Ordering Powers',
@@ -812,7 +1136,7 @@ EXPONENT_FAMILIES = {
         'foundation': ['doubling_cells','square_tiles','cube_boxes','tenfold_savings','powers_of_two_seats'],
         'advanced': ['growth_reverse','network_nodes','warehouse_cartons','bacteria_two_stage','scientific_distance']},
 }
-# Additional ATP/textbook-inspired *reasoning families*, rather than copied questions.
+                                                                                      
 EXPONENT_FAMILIES['Laws of Exponents']['foundation'] += [
     'power_of_product_three', 'zero_sum_law', 'combined_product_quotient']
 EXPONENT_FAMILIES['Laws of Exponents']['advanced'] += [
@@ -879,7 +1203,7 @@ def _exp_question(skill, mode, level):
         for item in pairs: parts.append(mathjax(item))
         return parts
 
-    # Fresh problem types from the supplied Grade 9 exponential-law exercises.
+                                                                              
     if skill == 'Solving Exponential Equations':
         instruction = 'Find the value of x:'
         if mode in ('same_base_direct', 'table_lookup_exponent'):
@@ -1050,7 +1374,7 @@ def _exp_question(skill, mode, level):
         instruction='Without using a calculator, calculate:'
         if mode == 'greater_value':
             a=b**n; c=b**(n+1)
-            # An examination question asks learners to compare powers, not evaluate a programming function.
+                                                                                                           
             q=rf'{b}^{n}\quad\text{{and}}\quad {b}^{n+1}'
             return out(q,c,'Both powers have the same positive base. Compare their exponents, then calculate the larger power.',steps1('Calculate the value of each power.',rf'{b}^{n}={a}\quad\text{{and}}\quad {b}^{n+1}={c}','Compare the two values and identify the larger one.',rf'{c}>{a}\quad\therefore\quad\boxed{{{c}}}'),r'b^r<b^s\ \text{for }b>1,\ r<s','Without using a calculator, determine the value of the larger expression:')
         if mode == 'difference_of_powers':
@@ -1256,14 +1580,14 @@ def _exp_question(skill, mode, level):
 
 
 def _exponent_true_false(level, skill):
-    """Generate a statement with an independently verified True/False key."""
-    mode = _exp_mode(skill, level)  # Preserve topic rotation bookkeeping.
+                                                                             
+    mode = _exp_mode(skill, level)                                        
     a = randint(2, 7)
     m = randint(2, 5)
     n = randint(2, 4)
     correct_statement = choice([True, False])
     offset = choice([-2, -1, 1, 2])
-    # Each structure tests a different exponent rule; false claims alter one exponent.
+                                                                                      
     structures = [
         (rf'{a}^{m}\\times {a}^{n}={a}^{{{m+n if correct_statement else m+n+offset}}}',
          rf'{a}^{m}\\times {a}^{n}={a}^{{{m+n}}}',
@@ -1287,7 +1611,7 @@ def _exponent_true_false(level, skill):
          r'a^0=1\\ (a\\ne0)'),
     ]
     claim, corrected, explanation, formula = structures[randint(0, len(structures)-1)]
-    # Internal raw string above uses doubled backslashes for source portability.
+                                                                                
     claim, corrected, formula = (s.replace('\\\\','\\') for s in (claim, corrected, formula))
     question = claim
     answer = r'\\text{True}' if correct_statement else r'\\text{False}'
@@ -1312,7 +1636,7 @@ def _exponent_true_false(level, skill):
 
 
 def _symbolic_exponent_mcq(level, skill):
-    """Algebraic exam-style exponent MCQs with six distinct symbolic choices."""
+                                                                                
     m, n, k = randint(3, 7), randint(2, 5), randint(2, 3)
     if skill == 'Zero and Negative Exponents':
         power = randint(2, 4)
@@ -1387,7 +1711,7 @@ def _generate_exponents(level, skill, question_type):
         private['display_type'] = 'dropdown' if question_type == 'dropdown' else 'mcq'
         candidates = [value]
         offsets = [Fraction(i) for i in (-12, -10, -5, -3, -2, -1, 1, 2, 3, 5, 10, 12)]
-        # For fractional answers, use fraction-sized distractors rather than whole-number shifts only.
+                                                                                                      
         if value.denominator > 1:
             offsets += [Fraction(i, value.denominator) for i in (-3, -2, -1, 1, 2, 3)]
             offsets += [Fraction(i, value.denominator*2) for i in (-1, 1)]
