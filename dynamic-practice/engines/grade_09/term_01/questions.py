@@ -6,15 +6,7 @@ from ... import mathjax, sections
 
                                                                                 
                                                                  
-"""Grade 9 Term 01 — Algebraic Expressions question families.
 
-API contract: generate(level, skill, question_type=None, topic='Algebraic Expressions')
-returns (question, instruction, kind, value, private, hint).
-
-Typed questions intentionally ask for a number, coefficient or value; symbolic
-simplification uses the existing six-choice MCQ marker. No symbolic keyboard or
-new answer-validation rules are required.
-"""
 from random import randint, choice, shuffle
 from threading import Lock
 from sympy import symbols, expand, latex, simplify, sqrt, Integer
@@ -259,7 +251,11 @@ def _algebra_numeric_task(skill, mode, level):
     k = randint(2, 8 if level == 'advanced' else 6)
     n = randint(2, 9)
     m = randint(-5, 5)
-    v = randint(-4, 5) or 2
+    with _algebra_lock:
+        previous = _algebra_recent_values.get((skill, level), ())
+        candidates = [i for i in range(-7, 9) if i not in previous and i != 0]
+        v = choice(candidates)
+        _algebra_recent_values[(skill, level)] = (list(previous) + [v])[-3:]
     if skill == 'Algebraic Language':
         raw = k * _algebra_x + n if mode != 'identify_constant' else k * _algebra_x - n
         answer = k if mode != 'identify_constant' else -n
@@ -312,22 +308,55 @@ def _algebra_numeric_task(skill, mode, level):
     steps = ['Substitute the given value of each variable.', _algebra_render(subs_expr), 'Follow BODMAS and calculate.', _algebra_render(result)]
     return (q, instruction, int(result), 'None.', 'Substitute the given numbers into the expression before calculating.', steps, 'Replace each variable with its given number, then calculate in the correct order.')
 
+def _algebra_selections(skill, mode, level, question_type):
+    if question_type == 'dropdown':
+        question, instruction, value, formula, reason, steps, hint = _algebra_numeric_task(skill, mode, level)
+        choices = [value]
+        for offset in sample([-9, -7, -5, -3, -2, -1, 1, 2, 3, 5, 7, 9], 12):
+            item = value + offset
+            if item not in choices:
+                choices.append(item)
+            if len(choices) == 4:
+                break
+        shuffle(choices)
+        answer = str(value)
+        private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(question, formula, reason, steps, answer), 'display_type': 'dropdown', 'mcq_options': [{'value': letter, 'mathjax': mathjax(str(item)), 'label': str(item)} for letter, item in zip('ABCD', choices)], 'correct_choice': 'ABCD'[choices.index(value)]}
+        return question, instruction + ' Select your answer from the dropdown.', 'mcq', value, private, hint
+    question, instruction, target, formula, reason, steps, hint = _algebra_question(skill, mode, level)
+    if question_type == 'true_false':
+        is_true = choice([True, False])
+        changed = target if is_true else expand(target + choice([2, -3, 4, -5]) * (_algebra_x if target.free_symbols else 1))
+        statement = rf'{question} = {_algebra_tex(changed)}'
+        final = r'\text{True}' if is_true else r'\text{False}'
+        relation = '=' if is_true else r'\ne'
+        work = ['Simplify the left-hand expression using the relevant algebraic rules.', mathjax(rf'{question} = {_algebra_tex(target)}'), 'Compare the simplified result with the statement.', mathjax(rf'{_algebra_tex(target)} {relation} {_algebra_tex(changed)}')]
+        private = {'answer': final, 'answer_mathjax': mathjax(final), 'solution': sections(statement, formula, reason, work, final), 'display_type': 'true_false', 'mcq_options': [{'value': 'A', 'mathjax': mathjax(r'\text{True}'), 'label': 'True'}, {'value': 'B', 'mathjax': mathjax(r'\text{False}'), 'label': 'False'}], 'correct_choice': 'A' if is_true else 'B'}
+        return statement, 'Determine whether the following statement is true or false:', 'mcq', 0, private, 'Simplify the expression on the left before comparing both sides.'
+    choices = _algebra_different_options(target, var=_algebra_y if skill == 'Combining Like Terms' else _algebra_x)
+    if question_type == 'dropdown':
+        choices = choices[:3] + [target] if all(simplify(item-target) != 0 for item in choices[:3]) else choices[:4]
+        if sum(simplify(item - target) == 0 for item in choices) != 1:
+            choices = [target] + [item for item in choices if simplify(item - target) != 0][:3]
+        shuffle(choices)
+    answer = _algebra_tex(target)
+    private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(question, formula, reason, steps, answer), 'display_type': question_type, 'mcq_options': [{'value': letter, 'mathjax': mathjax(_algebra_tex(item)), 'label': _algebra_tex(item)} for letter, item in zip('ABCDEF', choices)], 'correct_choice': 'ABCDEF'[next(i for i, item in enumerate(choices) if simplify(item - target) == 0)]}
+    prompt = 'Select the correct answer from the dropdown:' if question_type == 'dropdown' else instruction
+    return question, prompt, 'mcq', 0, private, hint
+
+_algebra_recent_values = {}
+
 def _algebra_generate(level, skill, question_type=None, topic='Algebraic Expressions'):
     if topic != 'Algebraic Expressions' or skill not in _algebra_TOPICS:
         raise ValueError('Unsupported Grade 9 Algebraic Expressions topic or subtopic.')
-    if level not in ('foundation', 'advanced') or question_type not in (None, 'mcq', 'text'):
+    if level not in ('foundation', 'advanced') or question_type not in (None, 'mcq', 'text', 'true_false', 'dropdown'):
         raise ValueError('Unsupported question type or level.')
     mode = _algebra_mode(skill, level)
-    if question_type == 'mcq':
-        q, instruction, target, formula, reason, steps, hint = _algebra_question(skill, mode, level)
-        choices = _algebra_different_options(target, var=_algebra_y if skill == 'Combining Like Terms' else _algebra_x)
-        answer = _algebra_tex(target)
-        private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer), 'mcq_options': [{'value': ltr, 'mathjax': mathjax(_algebra_tex(opt))} for ltr, opt in zip('ABCDEF', choices)], 'correct_choice': 'ABCDEF'[next((i for i, opt in enumerate(choices) if simplify(opt - target) == 0))]}
-        return (q, instruction, 'mcq', 0, private, hint)
+    if question_type in ('mcq', 'dropdown', 'true_false'):
+        return _algebra_selections(skill, mode, level, question_type)
     q, instruction, value, formula, reason, steps, hint = _algebra_numeric_task(skill, mode, level)
     answer = str(value)
     private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer)}
-    return (q, instruction, 'integer', value, private, hint)
+    return q, instruction, 'integer', value, private, hint
 
 TOPICS = {'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
     'Properties of Integers',
