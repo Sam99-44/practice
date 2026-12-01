@@ -361,7 +361,7 @@ def _algebra_generate(level, skill, question_type=None, topic='Algebraic Express
     private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer)}
     return q, instruction, 'integer', value, private, hint
 
-TOPICS = {'Functions and Relationships': ['Input and Output Values', 'Flow Diagrams', 'Tables of Values', 'Finding the Rule', 'Formulae and Equations', 'Equivalent Representations', 'Missing Inputs and Outputs', 'Solving Problems with Functions'], 'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
+TOPICS = {'Functions and Relationships': ['Tables of Values', 'Flow Diagrams'], 'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
     'Properties of Integers',
     'Addition and Subtraction',
     'Multiplication and Division',
@@ -1764,16 +1764,7 @@ def _generate_exponents(level, skill, question_type):
         kind = 'mcq'
     return q, instruction, kind, result, private, hint
 
-_FUNCTION_FAMILIES = {
-    'Input and Output Values': ['direct_linear', 'subtract_rule', 'square_rule', 'two_operations', 'reverse_linear', 'input_comparison'],
-    'Flow Diagrams': ['one_box', 'two_boxes', 'missing_output', 'missing_input', 'operation_order', 'flow_comparison', 'inverse_flow'],
-    'Tables of Values': ['fill_linear', 'fill_quadratic', 'find_missing_column', 'find_input', 'compare_rows', 'mixed_sign_table'],
-    'Finding the Rule': ['constant_difference', 'decreasing_rule', 'constant_ratio', 'square_pattern', 'rule_from_pairs', 'rule_from_table'],
-    'Formulae and Equations': ['substitute_formula', 'equation_input', 'rule_evaluation', 'same_output', 'build_formula', 'verify_equation'],
-    'Equivalent Representations': ['table_to_formula', 'flow_to_equation', 'verbal_to_formula', 'same_rule_comparison', 'matching_pair', 'equivalence_check'],
-    'Missing Inputs and Outputs': ['unknown_input', 'unknown_output', 'missing_table_entry', 'inverse_square', 'two_step_inverse', 'find_missing_pair'],
-    'Solving Problems with Functions': ['taxi_fare', 'printing_cost', 'water_tank', 'tickets', 'savings', 'perimeter', 'mobile_data', 'delivery_charge'],
-}
+_FUNCTION_FAMILIES = {'Tables of Values': ['missing_output', 'missing_input', 'extend_table', 'negative_rule', 'rule_value'], 'Flow Diagrams': ['find_output', 'find_input', 'reverse_rule', 'negative_input', 'difference_outputs']}
 _FUNCTION_LOCK = Lock()
 _FUNCTION_DECKS = {}
 
@@ -2102,35 +2093,102 @@ def _function_rule_choice(skill, level, question_type):
     return q,instruction,'mcq',0,private,'Find the change in output, then use a known pair to determine the constant.'
 
 def _function_generate_core(level, skill, question_type=None):
-    if skill in ('Finding the Rule','Equivalent Representations') and question_type in ('mcq','dropdown'):
-        return _function_rule_choice(skill,level,question_type)
     mode=_function_mode(skill,level)
-    q,instruction,result,formula,reason,steps,hint=_function_construct(skill,mode,level)
-    answer=str(result)
+    advanced=level=='advanced'
+    a=randint(3,9) if advanced else randint(2,6)
+    b=randint(-15,15) if advanced else randint(2,12)
+    x=randint(-7,8) if advanced else randint(1,8)
+    show=lambda expr: mathjax(expr)
+    formula=rf'y={a}x{b:+d}'
+    hint='Study the matching input and output values. Use the same rule throughout.'
+    if skill=='Tables of Values':
+        if mode=='missing_input':
+            xs=[x+i for i in range(4)]
+            ys=[a*v+b for v in xs]
+            missing=randint(0,3)
+            answer=xs[missing]
+            heads=['?' if i==missing else v for i,v in enumerate(xs)]
+            q=_function_table(heads,ys)
+            instruction='Study the table. Determine the missing input value.'
+            rows=['Find the rule from the completed input-output pairs.',show(formula),'Work backwards from the output in the missing column.',show(rf'x=\frac{{{ys[missing]}-({b})}}{{{a}}}={answer}')]
+            hint='Start with an output and reverse the operations to find its input.'
+        elif mode=='extend_table':
+            xs=[x+i for i in range(4)]
+            ys=[a*v+b for v in xs]
+            target=x+4
+            answer=a*target+b
+            q=_function_table(xs,ys)
+            instruction=f'Study the table. Determine the output when the input is {target}.'
+            rows=['Compare successive output values.',show(rf'{ys[1]}-({ys[0]})={a}'),'Determine the rule and extend the pattern.',show(formula),show(rf'y={a}({target})+({b})={answer}')]
+            hint='Find the difference between consecutive outputs, then extend the table.'
+        elif mode=='rule_value':
+            xs=[1,2,3,4]
+            ys=[a*v+b for v in xs]
+            answer=a
+            q=_function_table(xs,ys)
+            instruction='Study the table. By how much does the output increase when the input increases by 1?'
+            rows=['Subtract two consecutive outputs.',show(rf'{ys[1]}-({ys[0]})={answer}'),'Check that the same change occurs between the other columns.',show(rf'{ys[2]}-({ys[1]})={answer}')]
+            hint='Compare two adjacent columns, then check the next pair.'
+        else:
+            if mode=='negative_rule':
+                a=-randint(2,6)
+                formula=rf'y={a}x{b:+d}'
+            xs=[x+i for i in range(4)]
+            ys=[a*v+b for v in xs]
+            missing=randint(0,3)
+            answer=ys[missing]
+            q=_function_table(xs,ys,blank=missing)
+            instruction='Complete the table by calculating the missing output value.'
+            rows=['Identify the input in the column with the missing output.',show(rf'x={xs[missing]}'),'Determine the relationship from the completed columns.',show(formula),'Substitute the input.',show(rf'y={a}({xs[missing]})+({b})={answer}')]
+            hint='Compare the completed input-output pairs to determine the rule.'
+        reason='The same relationship connects every input with its corresponding output.'
+    else:
+        if mode=='negative_input':
+            x=-randint(2,8)
+        if mode in ('find_input','reverse_rule'):
+            q=_function_flow(x,a,b,missing_input=True)
+            answer=x
+            instruction='Study the flow diagram. Calculate the missing input.'
+            rows=['Read the final output shown on the diagram.',show(rf'y={a*x+b}'),'Reverse the final operation.',show(rf'{a}x={a*x+b}-({b})={a*x}'),'Reverse the multiplication.',show(rf'x=\frac{{{a*x}}}{{{a}}}={answer}')]
+            hint='Start with the known output and reverse the operations from right to left.'
+        elif mode=='difference_outputs':
+            q=_function_flow(x,a,b,hidden=True)
+            answer=a
+            instruction='Study the flow diagram. By how much does the output increase when the input increases by 1?'
+            rows=['Calculate outputs for two consecutive inputs.',show(rf'y_1={a}({x})+({b})={a*x+b}'),show(rf'y_2={a}({x+1})+({b})={a*(x+1)+b}'),'Subtract the first output from the second.',show(rf'{a*(x+1)+b}-({a*x+b})={answer}')]
+            hint='Use two consecutive input values and compare their outputs.'
+        else:
+            q=_function_flow(x,a,b,hidden=True)
+            answer=a*x+b
+            instruction='Study the flow diagram. Determine the missing output.'
+            rows=['Read the middle input and follow the arrows.',show(rf'{x}\times {a}={a*x}'),'Apply the next operation.',show(rf'{a*x}+({b})={answer}')]
+            hint='Follow both operations in order, from left to right.'
+        reason='Each input travels through the operation boxes in the order shown by the arrows.'
+    final=str(answer)
     if question_type=='true_false':
-        actual=choice([True,False])
-        proposed=result if actual else result+choice([-4,-3,-2,-1,1,2,3,4])
-        q=rf'\begin{{array}}{{l}}{q}\\[5pt]\text{{Proposed answer: }}{proposed}\end{{array}}'
-        instruction='Determine whether the proposed answer is true or false:'
-        final=r'\text{True}' if actual else r'\text{False}'
-        private={'answer':final,'answer_mathjax':mathjax(final),'solution':sections(q,formula,reason,steps+['Compare the calculated result with the proposed answer.',mathjax(rf'{result} {"=" if actual else chr(92)+"ne"} {proposed}')],final),'display_type':'true_false','mcq_options':[{'value':'A','mathjax':mathjax(r'\text{True}'),'label':'True'},{'value':'B','mathjax':mathjax(r'\text{False}'),'label':'False'}],'correct_choice':'A' if actual else 'B'}
-        return q,instruction,'mcq',result,private,hint
-    private={'answer':answer,'answer_mathjax':mathjax(answer),'solution':sections(q,formula,reason,steps,answer)}
+        true_value=choice([True,False])
+        proposed=answer if true_value else answer+choice([-4,-3,-2,2,3,4])
+        q=q+rf'\quad\text{{Proposed answer: }}{proposed}'
+        instruction=instruction+' Decide whether the proposed answer is true or false.'
+        truth=r'\text{True}' if true_value else r'\text{False}'
+        private={'answer':truth,'answer_mathjax':mathjax(truth),'solution':sections(q,formula,reason,rows+[show(rf'{answer}'+ ('=' if true_value else r'\ne')+f'{proposed}')],truth),'display_type':'true_false','mcq_options':[{'value':'A','mathjax':mathjax(r'\text{True}'),'label':'True'},{'value':'B','mathjax':mathjax(r'\text{False}'),'label':'False'}],'correct_choice':'A' if true_value else 'B'}
+        return q,instruction,'mcq',answer,private,hint
+    private={'answer':final,'answer_mathjax':mathjax(final),'solution':sections(q,formula,reason,rows,final)}
     if question_type in ('mcq','dropdown'):
-        count=4 if question_type=='dropdown' else 6
-        candidates=[result]
-        offsets=sample([-13,-11,-9,-7,-5,-4,-3,-2,-1,1,2,3,4,5,7,9,11,13],18)
+        count=6 if question_type=='mcq' else 4
+        candidates=[answer]
+        offsets=list(range(-12,0))+list(range(1,13))
+        shuffle(offsets)
         for d in offsets:
-            v=result+d
-            if v not in candidates:
-                candidates.append(v)
+            item=answer+d
+            if item not in candidates:candidates.append(item)
             if len(candidates)==count:break
         shuffle(candidates)
         letters='ABCDEF'[:count]
-        private.update({'display_type':question_type,'mcq_options':[{'value':ch,'mathjax':mathjax(str(v)),'label':str(v)} for ch,v in zip(letters,candidates)],'correct_choice':letters[candidates.index(result)]})
-        return q,instruction+' Select the correct answer.' if question_type=='mcq' else instruction+' Select your answer from the dropdown.','mcq',result,private,hint
-    return q,instruction,'integer',result,private,hint
-
+        private.update({'display_type':question_type,'mcq_options':[{'value':letter,'mathjax':mathjax(str(v)),'label':str(v)} for letter,v in zip(letters,candidates)],'correct_choice':letters[candidates.index(answer)]})
+        instruction+= ' Select the correct answer.' if question_type=='mcq' else ' Select your answer from the dropdown.'
+        return q,instruction,'mcq',answer,private,hint
+    return q,instruction,'integer',answer,private,hint
 
 def _function_generate(level, skill, question_type=None):
     entries = []
