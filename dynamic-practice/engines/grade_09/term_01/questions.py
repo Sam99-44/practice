@@ -1,3 +1,13 @@
+
+
+
+
+                                                                                                         
+
+
+
+
+   
 from random import randint, choice, sample, shuffle
 from threading import Lock
 from math import isqrt
@@ -1073,7 +1083,7 @@ def _integer_true_false(skill, mode, question, value, formula, reason, steps, hi
         statement = rf'\quad\text{{A learner states that }}x={claimed}\text{{ satisfies the equation.}}'
     else:
         statement = rf'\quad\text{{A learner obtains }}{claimed}\text{{ as the answer.}}'
-    question += statement
+    question = rf'\begin{{gathered}}{question}\\[12pt]{statement.strip()}\end{{gathered}}'
     instruction = 'State if the following statement is True or False:'
     answer = r'\text{True}' if is_correct else r'\text{False}'
     calculations = list(steps) + [
@@ -2150,6 +2160,7 @@ def _function_generate_core(level, skill, question_type=None):
             heads=['?' if i==missing else v for i,v in enumerate(xs)]
             q=_function_table(heads,ys)
             instruction='Study the table. Determine the missing input value.'
+            claim_context='missing_input'
             rows=['Find the rule from the completed input-output pairs.',show(formula),'Work backwards from the output in the missing column.',show(rf'x=\frac{{{ys[missing]}-({b})}}{{{a}}}={answer}')]
             hint='Start with an output and reverse the operations to find its input.'
         elif mode=='extend_table':
@@ -2159,6 +2170,8 @@ def _function_generate_core(level, skill, question_type=None):
             answer=a*target+b
             q=_function_table(xs,ys)
             instruction=f'Study the table. Determine the output when the input is {target}.'
+            claim_context='extended_output'
+            claimed_input=target
             rows=['Compare successive output values.',show(rf'{ys[1]}-({ys[0]})={a}'),'Determine the rule and extend the pattern.',show(formula),show(rf'y={a}({target})+({b})={answer}')]
             hint='Find the difference between consecutive outputs, then extend the table.'
         elif mode=='rule_value':
@@ -2167,6 +2180,7 @@ def _function_generate_core(level, skill, question_type=None):
             answer=a
             q=_function_table(xs,ys)
             instruction='Study the table. By how much does the output increase when the input increases by 1?'
+            claim_context='constant_change'
             rows=['Subtract two consecutive outputs.',show(rf'{ys[1]}-({ys[0]})={answer}'),'Check that the same change occurs between the other columns.',show(rf'{ys[2]}-({ys[1]})={answer}')]
             hint='Compare two adjacent columns, then check the next pair.'
         else:
@@ -2179,6 +2193,7 @@ def _function_generate_core(level, skill, question_type=None):
             answer=ys[missing]
             q=_function_table(xs,ys,blank=missing)
             instruction='Complete the table by calculating the missing output value.'
+            claim_context='missing_output'
             rows=['Identify the input in the column with the missing output.',show(rf'x={xs[missing]}'),'Determine the relationship from the completed columns.',show(formula),'Substitute the input.',show(rf'y={a}({xs[missing]})+({b})={answer}')]
             hint='Compare the completed input-output pairs to determine the rule.'
         reason='The same relationship connects every input with its corresponding output.'
@@ -2193,12 +2208,14 @@ def _function_generate_core(level, skill, question_type=None):
             q=_function_flow(x,a,b,missing_input=True,style=style,missing_index=missing_index)
             answer=selected_x
             instruction='Study the flow diagram. Determine the missing input value.'
+            claim_context='missing_input'
             rows=['Read the output corresponding to the question mark.',show(rf'y={selected_y}'),'Use the rule shown in the diagram.',show(formula),'Reverse the operations to find the input.',show(rf'x=\frac{{{selected_y}-({b})}}{{{a}}}={answer}')]
             hint='Use the output on the same arrow as the question mark, then reverse the rule.'
         else:
             q=_function_flow(x,a,b,hidden=True,style=style,missing_index=missing_index)
             answer=selected_y
             instruction='Study the flow diagram. Calculate the missing output value.'
+            claim_context='missing_output'
             rows=['Identify the input linked to the question mark.',show(rf'x={selected_x}'),'Use the rule shown in the diagram.',show(formula),'Substitute the input and calculate.',show(rf'y={a}({selected_x})+({b})={answer}')]
             hint='Follow the arrows for the input that leads to the question mark.'
         reason='Each input travels through the operation boxes in the order shown by the arrows.'
@@ -2206,7 +2223,15 @@ def _function_generate_core(level, skill, question_type=None):
     if question_type=='true_false':
         true_value=choice([True,False])
         proposed=answer if true_value else answer+choice([-4,-3,-2,2,3,4])
-        q=q+rf'\quad\text{{Proposed answer: }}{proposed}'
+        if claim_context == 'constant_change':
+            claim=rf'\text{{A learner states that the output increases by }}{proposed}\text{{ whenever the input increases by 1.}}'
+        elif claim_context == 'extended_output':
+            claim=rf'\text{{A learner states that the output is }}{proposed}\text{{ when the input is }}{claimed_input}\text{{.}}'
+        elif claim_context == 'missing_input':
+            claim=rf'\text{{A learner states that the missing input value is }}{proposed}\text{{.}}'
+        else:
+            claim=rf'\text{{A learner states that the missing output value is }}{proposed}\text{{.}}'
+        q=q+rf'\quad {claim}'
         instruction='State if the following statement is True or False:'
         truth=r'\text{True}' if true_value else r'\text{False}'
         private={'answer':truth,'answer_mathjax':mathjax(truth),'solution':sections(q,formula,reason,rows+[show(rf'{answer}'+ ('=' if true_value else r'\ne')+f'{proposed}')],truth),'display_type':'true_false','mcq_options':[{'value':'A','mathjax':mathjax(r'\text{True}'),'label':'True'},{'value':'B','mathjax':mathjax(r'\text{False}'),'label':'False'}],'correct_choice':'A' if true_value else 'B'}
