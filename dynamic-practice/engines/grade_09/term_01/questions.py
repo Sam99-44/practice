@@ -334,7 +334,7 @@ def _algebra_selections(skill, mode, level, question_type):
         relation = '=' if is_true else r'\ne'
         work = ['Simplify the left-hand expression using the relevant algebraic rules.', mathjax(rf'{question} = {_algebra_tex(target)}'), 'Compare the simplified result with the statement.', mathjax(rf'{_algebra_tex(target)} {relation} {_algebra_tex(changed)}')]
         private = {'answer': final, 'answer_mathjax': mathjax(final), 'solution': sections(statement, formula, reason, work, final), 'display_type': 'true_false', 'mcq_options': [{'value': 'A', 'mathjax': mathjax(r'\text{True}'), 'label': 'True'}, {'value': 'B', 'mathjax': mathjax(r'\text{False}'), 'label': 'False'}], 'correct_choice': 'A' if is_true else 'B'}
-        return statement, 'Determine whether the following statement is true or false:', 'mcq', 0, private, 'Simplify the expression on the left before comparing both sides.'
+        return statement, 'State if the following statement is True or False:', 'mcq', 0, private, 'Simplify the expression on the left before comparing both sides.'
     choices = _algebra_different_options(target, var=_algebra_y if skill == 'Combining Like Terms' else _algebra_x)
     if question_type == 'dropdown':
         choices = choices[:3] + [target] if all(simplify(item-target) != 0 for item in choices[:3]) else choices[:4]
@@ -361,27 +361,49 @@ def _algebra_generate(level, skill, question_type=None, topic='Algebraic Express
     private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer)}
     return q, instruction, 'integer', value, private, hint
 
-TOPICS = {'Functions and Relationships': ['Tables of Values', 'Flow Diagrams'], 'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
-    'Properties of Integers',
-    'Addition and Subtraction',
-    'Multiplication and Division',
-    'Combined Operations',
-    'Powers and Roots',
-    'Missing Values and Equations',
-    'Solving Problems with Integers',
-    'Exam-Style Calculations',
-], 'Exponents': [
-    'Writing Numbers in Exponential Form',
-    'Comparing and Ordering Powers',
-    'Laws of Exponents',
-    'Zero and Negative Exponents',
-    'Calculations with Exponents',
-    'Scientific Notation',
-    'Solving Exponential Equations',
-    'Solving Problems with Exponents',
-]}
+_DISPLAY_GROUPS = {
+    'Integers': {
+        'Properties of Integers': ['Properties of Integers'],
+        'Operations with Integers': ['Addition and Subtraction', 'Multiplication and Division'],
+        'Combined and Exam-Style Calculations': ['Combined Operations', 'Exam-Style Calculations'],
+        'Powers and Roots': ['Powers and Roots'],
+        'Missing Values and Equations': ['Missing Values and Equations'],
+        'Solving Problems with Integers': ['Solving Problems with Integers'],
+    },
+    'Exponents': {
+        'Exponential Notation and Comparing Powers': ['Writing Numbers in Exponential Form', 'Comparing and Ordering Powers'],
+        'Laws and Negative Exponents': ['Laws of Exponents', 'Zero and Negative Exponents'],
+        'Calculations with Exponents': ['Calculations with Exponents'],
+        'Scientific Notation': ['Scientific Notation'],
+        'Solving Exponential Equations': ['Solving Exponential Equations'],
+        'Solving Problems with Exponents': ['Solving Problems with Exponents'],
+    },
+    'Algebraic Expressions': {
+        'Algebraic Language and Properties': ['Algebraic Language', 'Properties of Operations'],
+        'Like Terms and Equivalent Expressions': ['Combining Like Terms', 'Equivalent Algebraic Expressions'],
+        'Multiplication and Binomial Products': ['Multiplication of Algebraic Expressions', 'Products and Squares of Binomials'],
+        'Dividing Polynomials': ['Dividing Polynomials by Integers and Monomials'],
+        'Substitution into Algebraic Expressions': ['Substitution into Algebraic Expressions'],
+        'Squares, Cubes and Roots of Monomials': ['Squares, Cubes and Roots of Monomials'],
+        'Exam-Style Mixed Algebra': ['Exam-Style Mixed Algebra'],
+    },
+    'Functions and Relationships': {
+        'Tables of Values': ['Tables of Values'],
+        'Flow Diagrams': ['Flow Diagrams'],
+    },
+}
+TOPICS = {topic: list(grouped) for topic, grouped in _DISPLAY_GROUPS.items()}
+_DISPLAY_LOCK = Lock()
+_DISPLAY_DECKS = {}
 
-                                                                                   
+def _select_subtopic(topic, skill, level):
+    key = (topic, skill, level)
+    with _DISPLAY_LOCK:
+        if not _DISPLAY_DECKS.get(key):
+            _DISPLAY_DECKS[key] = list(_DISPLAY_GROUPS[topic][skill])
+            shuffle(_DISPLAY_DECKS[key])
+        return _DISPLAY_DECKS[key].pop()
+
 FAMILIES = {
  'Properties of Integers': {
    'foundation':['additive_inverse','zero_identity','multiplicative_identity','commutative_add','associative_add','distributive','subtract_negative'],
@@ -1047,15 +1069,12 @@ def _integer_true_false(skill, mode, question, value, formula, reason, steps, hi
                                                                               
     is_correct = choice((True, False))
     claimed = value if is_correct else choice(_integer_distractors(value, 5))
-    if skill == 'Solving Problems with Integers':
-        instruction = (f'A learner obtains {claimed} as the answer to the following word problem. '
-                       'Determine whether the learner is correct:')
-    elif skill == 'Missing Values and Equations':
-        instruction = (f'A learner claims that x = {claimed} satisfies the equation. '
-                       'Determine whether the statement is true or false:')
+    if skill == 'Missing Values and Equations':
+        statement = rf'\quad\text{{A learner states that }}x={claimed}\text{{ satisfies the equation.}}'
     else:
-        instruction = (f'A learner calculates the value of the following expression as {claimed}. '
-                       'Determine whether the statement is true or false:')
+        statement = rf'\quad\text{{A learner obtains }}{claimed}\text{{ as the answer.}}'
+    question += statement
+    instruction = 'State if the following statement is True or False:'
     answer = r'\text{True}' if is_correct else r'\text{False}'
     calculations = list(steps) + [
         'Compare the calculated value with the learner\'s answer.',
@@ -1102,6 +1121,7 @@ def generate(level, skill, question_type=None, topic='Integers'):
         raise ValueError('Unsupported Grade 9 Term 1 topic or subtopic.')
     if level not in ('foundation','advanced') or question_type not in (None,'text','mcq','true_false','dropdown'):
         raise ValueError('Unsupported practice level or question type.')
+    skill = _select_subtopic(topic, skill, level)
     if topic == 'Functions and Relationships':
         return _function_generate(level, skill, question_type)
     if topic == 'Algebraic Expressions':
@@ -1666,7 +1686,7 @@ def _exponent_true_false(level, skill):
         ],
         'correct_choice':'A' if correct_statement else 'B',
     }
-    return question, 'Decide whether the statement is true or false:', 'mcq', int(correct_statement), private, 'Use an exponent law to check both sides before deciding.'
+    return question, 'State if the following statement is True or False:', 'mcq', int(correct_statement), private, 'Use an exponent law to check both sides before deciding.'
 
 
 def _symbolic_exponent_mcq(level, skill):
@@ -1764,7 +1784,7 @@ def _generate_exponents(level, skill, question_type):
         kind = 'mcq'
     return q, instruction, kind, result, private, hint
 
-_FUNCTION_FAMILIES = {'Tables of Values': ['missing_output', 'missing_input', 'extend_table', 'negative_rule', 'rule_value'], 'Flow Diagrams': ['find_output', 'find_input', 'reverse_rule', 'negative_input', 'difference_outputs']}
+_FUNCTION_FAMILIES = {'Tables of Values': ['missing_output', 'missing_input', 'extend_table', 'negative_rule', 'rule_value'], 'Flow Diagrams': ['find_output', 'find_input', 'reverse_rule', 'negative_input', 'mixed_output']}
 _FUNCTION_LOCK = Lock()
 _FUNCTION_DECKS = {}
 
@@ -1810,41 +1830,61 @@ def _function_table(xs, ys, blank=-1):
     parts.append('</svg>')
     return _diagram_register(tex, ''.join(parts))
 
-def _function_flow_svg(x, a, b, square=False, hidden=False, missing_input=False):
-    values = [x-2,x-1,x,x+1,x+2]
-    rows = [50,98,146,194,242]
-    label1 = 'square' if square else f'× {a}'
-    label2 = f'+ {b}' if b >= 0 else f'− {abs(b)}'
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Input operation output flow diagram" style="max-width:100%;height:auto">', '<rect width="100%" height="100%" fill="white"/>', '<defs><marker id="dp-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6Z" fill="#222"/></marker></defs>']
-    parts.extend(['<rect x="228" y="101" width="124" height="91" rx="12" fill="white" stroke="#222" stroke-width="2"/>','<rect x="480" y="101" width="124" height="91" rx="12" fill="white" stroke="#222" stroke-width="2"/>'])
-    for xx, txt in ((290,label1),(542,label2)):
-        parts.append(f'<text x="{xx}" y="155" text-anchor="middle" font-family="Times New Roman,serif" font-size="28" fill="#111">{_diagram_text(txt)}</text>')
-    parts.append('<path d="M352 146H480" fill="none" stroke="#222" stroke-width="2" marker-end="url(#dp-flow-arrow)"/>')
-    for i,(v,yy) in enumerate(zip(values,rows)):
-        ix = '?' if missing_input and i==2 else v
-        out = v*v+b if square else a*v+b
-        oy = out if missing_input and i==2 else ('?' if i==2 else '')
-        parts.append(f'<text x="55" y="{yy+7}" font-family="Times New Roman,serif" text-anchor="middle" font-size="23" fill="#111">{_diagram_text(ix)}</text>')
-        ey = 122 + i*12
-        parts.append(f'<path d="M91 {yy}L227 {ey}" stroke="#222" stroke-width="1.6" fill="none" marker-end="url(#dp-flow-arrow)"/>')
-        parts.append(f'<path d="M604 {ey}L747 {yy}" stroke="#222" stroke-width="1.6" fill="none" marker-end="url(#dp-flow-arrow)"/>')
-        if oy != '':
-            parts.append(f'<text x="790" y="{yy+7}" text-anchor="middle" font-family="Times New Roman,serif" font-size="23" fill="#111">{_diagram_text(oy)}</text>')
-    parts.append('</svg>')
-    return ''.join(parts)
+_FLOW_STYLE_LOCK = Lock()
+_FLOW_STYLE_COUNTER = {}
 
-def _function_flow(x, a, b, two=True, square=False, hidden=False, missing_input=False):
-    start = r'\boxed{\square}' if missing_input else rf'\boxed{{{x}}}'
-    middle = rf'\boxed{{{a*x}}}' if two else ''
-    out = x*x+b if square else a*x+b
-    end = rf'\boxed{{{out}}}' if missing_input else r'\boxed{\square}'
-    if square:
-        tex = rf'{start}\xrightarrow{{\text{{square}}}}\boxed{{{x*x}}}\xrightarrow{{+{b}}}{end}'
-    elif two:
-        tex = rf'{start}\xrightarrow{{\times {a}}}{middle}\xrightarrow{{+{b}}}{end}'
+def _next_flow_style(level):
+    with _FLOW_STYLE_LOCK:
+        current = _FLOW_STYLE_COUNTER.get(level, 0)
+        _FLOW_STYLE_COUNTER[level] = current + 1
+        return 'algebraic' if current % 2 == 0 else 'two_step'
+
+def _function_flow_svg(x, a, b, square=False, hidden=False, missing_input=False, style='two_step', missing_index=2):
+    values = [x-2,x-1,x,x+1,x+2]
+    rows = [36,74,112,150,188]
+    algebraic = style == 'algebraic'
+    width = 620
+    pieces = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 224" role="img" aria-label="Five-input mathematical flow diagram" style="max-width:100%;height:auto">', '<rect width="100%" height="100%" fill="white"/>', '<defs><marker id="flow-arrow-9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#202020"/></marker></defs>']
+    if algebraic:
+        pieces.append('<rect x="204" y="73" width="190" height="78" rx="8" fill="white" stroke="#202020" stroke-width="1.7"/>')
+        rule = f'{a}x {"+" if b>=0 else "−"} {abs(b)}'
+        pieces.append(f'<text x="299" y="119" text-anchor="middle" font-family="Georgia,serif" font-size="25" fill="#111">{_diagram_text(rule)}</text>')
+        left = 204
+        right = 394
     else:
-        tex = rf'{start}\xrightarrow{{\times {a},\ +{b}}}{end}'
-    return _diagram_register(tex, _function_flow_svg(x,a,b,square,hidden,missing_input))
+        pieces.extend(['<rect x="155" y="78" width="116" height="68" rx="8" fill="white" stroke="#202020" stroke-width="1.7"/>','<rect x="349" y="78" width="116" height="68" rx="8" fill="white" stroke="#202020" stroke-width="1.7"/>'])
+        pieces.append(f'<text x="213" y="118" text-anchor="middle" font-family="Georgia,serif" font-size="25" fill="#111">× {a}</text>')
+        pieces.append(f'<text x="407" y="118" text-anchor="middle" font-family="Georgia,serif" font-size="25" fill="#111">{"+" if b>=0 else "−"} {abs(b)}</text>')
+        pieces.append('<path d="M271 112H349" stroke="#202020" stroke-width="1.6" fill="none" marker-end="url(#flow-arrow-9)"/>')
+        left=155
+        right=465
+    for i,(v, yy) in enumerate(zip(values,rows)):
+        input_text = '?' if missing_input and i == missing_index else v
+        output = a*v+b
+        output_text = output if missing_input or i != missing_index else '?'
+        pieces.append(f'<text x="38" y="{yy+6}" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#111">{_diagram_text(input_text)}</text>')
+        pieces.append(f'<text x="579" y="{yy+6}" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#111">{_diagram_text(output_text)}</text>')
+        ly=88+i*12
+        pieces.append(f'<path d="M64 {yy}L{left-2} {ly}" stroke="#202020" stroke-width="1.2" fill="none" marker-end="url(#flow-arrow-9)"/>')
+        pieces.append(f'<path d="M{right+2} {ly}L548 {yy}" stroke="#202020" stroke-width="1.2" fill="none" marker-end="url(#flow-arrow-9)"/>')
+    pieces.append('</svg>')
+    return ''.join(pieces)
+
+def _function_flow(x, a, b, two=True, square=False, hidden=False, missing_input=False, style=None, missing_index=None):
+    if missing_index is None:
+        missing_index=randint(0,4)
+    if style is None:
+        style='two_step'
+    missing_value = x-2+missing_index
+    start = r'\boxed{\square}' if missing_input else rf'\boxed{{{missing_value}}}'
+    end = rf'\boxed{{{a*missing_value+b}}}' if missing_input else r'\boxed{\square}'
+    if style == 'algebraic':
+        sign = '+' if b >= 0 else '-'
+        tex=rf'{start}\xrightarrow{{{a}x{sign}{abs(b)}}}{end}'
+    else:
+        sign = '+' if b >= 0 else '-'
+        tex=rf'{start}\xrightarrow{{\times {a}}}\boxed{{{a*missing_value}}}\xrightarrow{{{sign}{abs(b)}}}{end}'
+    return _diagram_register(tex,_function_flow_svg(x,a,b,square,hidden,missing_input,style,missing_index))
 
 def _function_construct(skill, mode, level):
     advanced = level == 'advanced'
@@ -2145,31 +2185,29 @@ def _function_generate_core(level, skill, question_type=None):
     else:
         if mode=='negative_input':
             x=-randint(2,8)
+        missing_index=randint(0,4)
+        selected_x=x-2+missing_index
+        selected_y=a*selected_x+b
+        style=_next_flow_style(level)
         if mode in ('find_input','reverse_rule'):
-            q=_function_flow(x,a,b,missing_input=True)
-            answer=x
-            instruction='Study the flow diagram. Calculate the missing input.'
-            rows=['Read the final output shown on the diagram.',show(rf'y={a*x+b}'),'Reverse the final operation.',show(rf'{a}x={a*x+b}-({b})={a*x}'),'Reverse the multiplication.',show(rf'x=\frac{{{a*x}}}{{{a}}}={answer}')]
-            hint='Start with the known output and reverse the operations from right to left.'
-        elif mode=='difference_outputs':
-            q=_function_flow(x,a,b,hidden=True)
-            answer=a
-            instruction='Study the flow diagram. By how much does the output increase when the input increases by 1?'
-            rows=['Calculate outputs for two consecutive inputs.',show(rf'y_1={a}({x})+({b})={a*x+b}'),show(rf'y_2={a}({x+1})+({b})={a*(x+1)+b}'),'Subtract the first output from the second.',show(rf'{a*(x+1)+b}-({a*x+b})={answer}')]
-            hint='Use two consecutive input values and compare their outputs.'
+            q=_function_flow(x,a,b,missing_input=True,style=style,missing_index=missing_index)
+            answer=selected_x
+            instruction='Study the flow diagram. Determine the missing input value.'
+            rows=['Read the output corresponding to the question mark.',show(rf'y={selected_y}'),'Use the rule shown in the diagram.',show(formula),'Reverse the operations to find the input.',show(rf'x=\frac{{{selected_y}-({b})}}{{{a}}}={answer}')]
+            hint='Use the output on the same arrow as the question mark, then reverse the rule.'
         else:
-            q=_function_flow(x,a,b,hidden=True)
-            answer=a*x+b
-            instruction='Study the flow diagram. Determine the missing output.'
-            rows=['Read the middle input and follow the arrows.',show(rf'{x}\times {a}={a*x}'),'Apply the next operation.',show(rf'{a*x}+({b})={answer}')]
-            hint='Follow both operations in order, from left to right.'
+            q=_function_flow(x,a,b,hidden=True,style=style,missing_index=missing_index)
+            answer=selected_y
+            instruction='Study the flow diagram. Calculate the missing output value.'
+            rows=['Identify the input linked to the question mark.',show(rf'x={selected_x}'),'Use the rule shown in the diagram.',show(formula),'Substitute the input and calculate.',show(rf'y={a}({selected_x})+({b})={answer}')]
+            hint='Follow the arrows for the input that leads to the question mark.'
         reason='Each input travels through the operation boxes in the order shown by the arrows.'
     final=str(answer)
     if question_type=='true_false':
         true_value=choice([True,False])
         proposed=answer if true_value else answer+choice([-4,-3,-2,2,3,4])
         q=q+rf'\quad\text{{Proposed answer: }}{proposed}'
-        instruction=instruction+' Decide whether the proposed answer is true or false.'
+        instruction='State if the following statement is True or False:'
         truth=r'\text{True}' if true_value else r'\text{False}'
         private={'answer':truth,'answer_mathjax':mathjax(truth),'solution':sections(q,formula,reason,rows+[show(rf'{answer}'+ ('=' if true_value else r'\ne')+f'{proposed}')],truth),'display_type':'true_false','mcq_options':[{'value':'A','mathjax':mathjax(r'\text{True}'),'label':'True'},{'value':'B','mathjax':mathjax(r'\text{False}'),'label':'False'}],'correct_choice':'A' if true_value else 'B'}
         return q,instruction,'mcq',answer,private,hint
