@@ -358,7 +358,7 @@ def _algebra_generate(level, skill, question_type=None, topic='Algebraic Express
     private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(q, formula, reason, steps, answer)}
     return q, instruction, 'integer', value, private, hint
 
-TOPICS = {'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
+TOPICS = {'Functions and Relationships': ['Input and Output Values', 'Flow Diagrams', 'Tables of Values', 'Finding the Rule', 'Formulae and Equations', 'Equivalent Representations', 'Missing Inputs and Outputs', 'Solving Problems with Functions'], 'Algebraic Expressions': _algebra_TOPICS, 'Integers': [
     'Properties of Integers',
     'Addition and Subtraction',
     'Multiplication and Division',
@@ -1099,6 +1099,8 @@ def generate(level, skill, question_type=None, topic='Integers'):
         raise ValueError('Unsupported Grade 9 Term 1 topic or subtopic.')
     if level not in ('foundation','advanced') or question_type not in (None,'text','mcq','true_false','dropdown'):
         raise ValueError('Unsupported practice level or question type.')
+    if topic == 'Functions and Relationships':
+        return _function_generate(level, skill, question_type)
     if topic == 'Algebraic Expressions':
         return _algebra_generate(level, skill, question_type=question_type, topic=topic)
     if topic == 'Exponents':
@@ -1758,3 +1760,317 @@ def _generate_exponents(level, skill, question_type):
         private['correct_choice'] = 'ABCDEF'[candidates.index(value)]
         kind = 'mcq'
     return q, instruction, kind, result, private, hint
+
+_FUNCTION_FAMILIES = {
+    'Input and Output Values': ['direct_linear', 'subtract_rule', 'square_rule', 'two_operations', 'reverse_linear', 'input_comparison'],
+    'Flow Diagrams': ['one_box', 'two_boxes', 'missing_output', 'missing_input', 'operation_order', 'flow_comparison', 'inverse_flow'],
+    'Tables of Values': ['fill_linear', 'fill_quadratic', 'find_missing_column', 'find_input', 'compare_rows', 'mixed_sign_table'],
+    'Finding the Rule': ['constant_difference', 'decreasing_rule', 'constant_ratio', 'square_pattern', 'rule_from_pairs', 'rule_from_table'],
+    'Formulae and Equations': ['substitute_formula', 'equation_input', 'rule_evaluation', 'same_output', 'build_formula', 'verify_equation'],
+    'Equivalent Representations': ['table_to_formula', 'flow_to_equation', 'verbal_to_formula', 'same_rule_comparison', 'matching_pair', 'equivalence_check'],
+    'Missing Inputs and Outputs': ['unknown_input', 'unknown_output', 'missing_table_entry', 'inverse_square', 'two_step_inverse', 'find_missing_pair'],
+    'Solving Problems with Functions': ['taxi_fare', 'printing_cost', 'water_tank', 'tickets', 'savings', 'perimeter', 'mobile_data', 'delivery_charge'],
+}
+_FUNCTION_LOCK = Lock()
+_FUNCTION_DECKS = {}
+
+def _function_mode(skill, level):
+    with _FUNCTION_LOCK:
+        key = (skill, level)
+        if not _FUNCTION_DECKS.get(key):
+            values = list(_FUNCTION_FAMILIES[skill])
+            shuffle(values)
+            _FUNCTION_DECKS[key] = values
+        return _FUNCTION_DECKS[key].pop()
+
+def _function_table(xs, ys, blank=-1):
+    heads = ' & '.join(str(v) for v in xs)
+    cells = ' & '.join(r'\square' if i == blank else str(v) for i, v in enumerate(ys))
+    return rf'\begin{{array}}{{c|{"c"*len(xs)}}}x&{heads}\\\hline y&{cells}\end{{array}}'
+
+def _function_flow(x, a, b, two=True, square=False, hidden=False):
+    start = rf'\boxed{{{x}}}'
+    middle = rf'\boxed{{{a*x}}}' if two else ''
+    out = x*x+b if square else a*x+b
+    end = r'\boxed{\square}' if hidden else rf'\boxed{{{out}}}'
+    if square:
+        return rf'{start}\xrightarrow{{\text{{square}}}}\boxed{{{x*x}}}\xrightarrow{{+{b}}}{end}'
+    if two:
+        return rf'{start}\xrightarrow{{\times {a}}}{middle}\xrightarrow{{+{b}}}{end}'
+    return rf'{start}\xrightarrow{{\times {a},\ +{b}}}{end}'
+
+def _function_construct(skill, mode, level):
+    advanced = level == 'advanced'
+    a = randint(2, 8 if advanced else 6)
+    b = randint(3, 17 if advanced else 10)
+    x = choice([-5,-4,-3,-2,1,2,3,4,5,6,7]) if advanced else randint(1, 9)
+    rule = rf'y={a}x+{b}'
+    formula = rule
+    intro = 'Determine the required value:'
+    reason = 'Use the given relationship to calculate the corresponding input or output.'
+    hint = 'Identify the rule connecting each input to its output.'
+    rows = []
+    answer = a*x+b
+    show = lambda t: mathjax(t)
+    if skill == 'Input and Output Values':
+        if mode == 'square_rule':
+            answer = x*x+b
+            formula = rf'y=x^2+{b}'
+        elif mode == 'subtract_rule':
+            answer = a*x-b
+            formula = rf'y={a}x-{b}'
+        elif mode == 'reverse_linear':
+            answer = x
+            intro = 'The rule is given. Determine the input value:'
+            q = rf'y={a}x+{b},\quad y={a*x+b}'
+            rows = ['Subtract the constant from the given output.',show(rf'{a}x={a*x+b}-{b}={a*x}'),'Divide by the coefficient of x.',show(rf'x=\frac{{{a*x}}}{{{a}}}={x}')]
+            return q, intro, answer, formula, 'Work backwards from the output by reversing the two operations.', rows, 'Reverse the final operation first.'
+        elif mode == 'input_comparison':
+            second = x+2
+            answer = a*second+b-(a*x+b)
+            q=rf'x_1={x},\quad x_2={second},\quad {rule}'
+            intro='Determine how much the output increases when the input changes from the first value to the second:'
+            rows=['Calculate both outputs.',show(rf'y_1={a}({x})+{b}={a*x+b}'),show(rf'y_2={a}({second})+{b}={a*second+b}'),'Find the difference between the outputs.',show(rf'{a*second+b}-({a*x+b})={answer}')]
+            return q,intro,answer,formula,'The required increase is the difference between the two outputs.',rows,'Find each output, then subtract.'
+        elif mode == 'two_operations':
+            intro='Study the flow diagram and calculate the output:'
+            q=_function_flow(x,a,b)
+            rows=['Multiply the input by the given factor.',show(rf'{a}\times({x})={a*x}'),'Add the constant.',show(rf'{a*x}+{b}={answer}')]
+            return q,intro,answer,formula,'Follow the arrows in the correct order.',rows,'Follow both boxes from left to right.'
+        else:
+            intro='Use the given formula to determine the output when the input is shown:'
+        q=rf'{formula},\quad x={x}'
+        rows=['Substitute the given input into the formula.',show(rf'y={formula.split("=")[1].replace("x",rf"({x})")}'),'Calculate the output.',show(rf'y={answer}')]
+        return q,intro,answer,formula,reason,rows,hint
+    if skill == 'Flow Diagrams':
+        if mode in ('missing_input','inverse_flow'):
+            y = a*x+b
+            q=rf'\boxed{{\square}}\xrightarrow{{\times {a}}}\boxed{{{a*x}}}\xrightarrow{{+{b}}}\boxed{{{y}}}'
+            answer=x
+            intro='Study the flow diagram. Determine the missing input:'
+            rows=['Subtract the last added value from the output.',show(rf'{y}-{b}={a*x}'),'Divide by the multiplying factor.',show(rf'{a*x}\div {a}={x}')]
+            return q,intro,answer,formula,'Use inverse operations in reverse order to find the input.',rows,'Start at the output and reverse both arrows.'
+        if mode=='flow_comparison':
+            x2=x+3
+            q=rf'\begin{{array}}{{c}}{_function_flow(x,a,b)}\\[8pt]{_function_flow(x2,a,b)}\end{{array}}'
+            answer=a*3
+            intro='Study the two flow diagrams. Determine the difference between their outputs:'
+            rows=['Calculate the output of each flow.',show(rf'{a}({x})+{b}={a*x+b}'),show(rf'{a}({x2})+{b}={a*x2+b}'),'Subtract the smaller output from the larger.',show(rf'{a*x2+b}-({a*x+b})={answer}')]
+            return q,intro,answer,formula,'Both input values follow the same rule.',rows,'Compare the two output values.'
+        if mode=='operation_order':
+            q=rf'{_function_flow(x,a,b)}\quad \text{{and}}\quad \boxed{{{x}}}\xrightarrow{{+{b}}}\boxed{{{x+b}}}\xrightarrow{{\times {a}}}\boxed{{{a*(x+b)}}}'
+            answer=a*(x+b)-(a*x+b)
+            intro='Determine the difference between the outputs of the two flow diagrams:'
+            rows=['Calculate the output of the first flow.',show(rf'{a}({x})+{b}={a*x+b}'),'Calculate the output of the second flow.',show(rf'{a}({x}+{b})={a*(x+b)}'),'Find the difference.',show(rf'{a*(x+b)}-({a*x+b})={answer}')]
+            return q,intro,answer,r'\text{BODMAS}', 'The order of operations changes the result.',rows,'Follow each diagram in its own indicated order.'
+        if mode=='one_box':
+            q=_function_flow(x,a,b,two=False,hidden=True)
+        else:
+            q=_function_flow(x,a,b,hidden=True)
+        intro='Complete the flow diagram by determining the missing output:'
+        rows=['Apply the multiplication to the input.',show(rf'{a}\times({x})={a*x}'),'Add the second value.',show(rf'{a*x}+{b}={a*x+b}')]
+        return q,intro,answer,formula,'Apply the operations in the direction of the arrows.',rows,'Follow the arrows from input to output.'
+    if skill == 'Tables of Values':
+        xs=[x,x+1,x+2,x+3]
+        if mode=='fill_quadratic':
+            ys=[v*v+b for v in xs]
+            formula=rf'y=x^2+{b}'
+        elif mode=='mixed_sign_table':
+            xs=[-3,-1,1,3]
+            ys=[a*v+b for v in xs]
+        elif mode=='compare_rows':
+            xs=[x,x+1,x+2,x+3]
+            ys=[a*v+b for v in xs]
+            q=rf'{_function_table(xs,ys)}\qquad y={a}x+{b}'
+            answer=ys[-1]-ys[0]
+            intro='Study the table. Calculate the difference between the first and last output values:'
+            rows=['Read the first and last outputs.',show(rf'{ys[-1]}-({ys[0]})'),'Calculate the difference.',show(str(answer))]
+            return q,intro,answer,formula,'The requested difference uses two known outputs.',rows,'Identify the two outputs specified.'
+        elif mode=='find_input':
+            ys=[a*v+b for v in xs]
+            target=randint(0,3)
+            answer=xs[target]
+            q=rf'y={a}x+{b},\qquad {_function_table(xs,ys)}\qquad y={ys[target]}'
+            intro='Study the table and determine the input corresponding to the given output:'
+            rows=['Subtract the constant from the given output.',show(rf'{ys[target]}-{b}={a*answer}'),'Divide by the coefficient.',show(rf'\frac{{{a*answer}}}{{{a}}}={answer}')]
+            return q,intro,answer,formula,'The input and output are linked by the given formula.',rows,'Work backwards from the given output.'
+        else:
+            ys=[a*v+b for v in xs]
+        missing=randint(0,3)
+        answer=ys[missing]
+        q=rf'y={formula.split("=")[1]},\qquad {_function_table(xs,ys,blank=missing)}'
+        intro='Complete the table by determining the missing output value:'
+        rows=['Identify the input in the missing column.',show(rf'x={xs[missing]}'),'Substitute the input into the rule.',show(rf'y={xs[missing]}^2+{b}={answer}' if mode=='fill_quadratic' else rf'y={a}({xs[missing]})+{b}={answer}')]
+        return q,intro,answer,formula,'Each table column matches one input to one output.',rows,'Use the input at the top of the blank column.'
+    if skill == 'Finding the Rule':
+        xs=[1,2,3,4]
+        if mode=='square_pattern':
+            ys=[v*v+b for v in xs]
+            answer=5*5+b
+            formula=rf'y=x^2+{b}'
+        elif mode=='constant_ratio':
+            ys=[a*v for v in xs]
+            answer=5*a
+            formula=rf'y={a}x'
+        elif mode=='decreasing_rule':
+            ys=[b-a*v for v in xs]
+            answer=b-5*a
+            formula=rf'y={b}-{a}x'
+        elif mode=='rule_from_pairs':
+            ys=[a*v+b for v in xs]
+            answer=a
+            intro='Study the input-output pairs. Determine the coefficient of x in the linear rule:'
+            q=_function_table(xs,ys)
+            rows=['Find the change in output for an increase of one input unit.',show(rf'{ys[1]}-{ys[0]}={a}'),'The coefficient is the constant difference.',show(rf'y={a}x+{b}')]
+            return q,intro,answer,formula,'The coefficient of x is the output change per unit increase in input.',rows,'Compare adjacent columns.'
+        else:
+            ys=[a*v+b for v in xs]
+            answer=5*a+b
+        q=_function_table(xs,ys)
+        intro='Study the table, identify the pattern and determine the output when the input is 5:'
+        rows=['Determine the rule from the values.',show(formula),'Substitute x=5.',show(rf'y={answer}')]
+        return q,intro,answer,formula,'Use the pattern shown by the known input-output pairs.',rows,'Look at how the outputs change when inputs increase.'
+    if skill=='Formulae and Equations':
+        if mode in ('equation_input','same_output'):
+            answer=x
+            y=a*x+b
+            q=rf'{a}x+{b}={y}'
+            intro='Determine the value of x that makes the equation true:'
+            rows=['Subtract the constant from both sides.',show(rf'{a}x={y}-{b}={a*x}'),'Divide both sides by the coefficient.',show(rf'x={x}')]
+            return q,intro,answer,formula,'Solve for the unknown input using inverse operations.',rows,'Undo addition, then multiplication.'
+        if mode=='build_formula':
+            q=rf'\boxed{{x}}\xrightarrow{{\times {a}}}\boxed{{{a}x}}\xrightarrow{{+{b}}}\boxed{{y}}'
+            answer=a
+            intro='Study the flow diagram. Determine the coefficient of x in the corresponding formula:'
+            rows=['Write the input-output relationship.',show(formula),'Read the coefficient of x.',show(str(a))]
+            return q,intro,answer,formula,'The multiplication factor is the coefficient of the variable.',rows,'Look at the first arrow.'
+        if mode=='verify_equation':
+            answer=a*x+b
+            q=rf'y={a}x+{b},\quad x={x}'
+            intro='Determine the value of y for the given input:'
+        else:
+            q=rf'{rule},\quad x={x}'
+            intro='Use the formula to calculate y:'
+        rows=['Substitute the given x value.',show(rf'y={a}({x})+{b}'),'Calculate.',show(rf'y={answer}')]
+        return q,intro,answer,formula,'A formula specifies the operation applied to each input.',rows,'Substitute the input into the formula.'
+    if skill=='Equivalent Representations':
+        if mode=='same_rule_comparison':
+            q=rf'y={a}(x+{b})\quad\text{{and}}\quad y={a}x+{a*b}'
+            answer=1
+            intro='Determine whether the two rules represent the same relationship. Enter 1 for yes or 0 for no:'
+            rows=['Expand the first formula.',show(rf'{a}(x+{b})={a}x+{a*b}'),'Compare the result with the second formula.',show(rf'{a}x+{a*b}={a}x+{a*b}')]
+            return q,intro,answer,r'a(b+c)=ab+ac','Equivalent rules give the same output for every input.',rows,'Expand the brackets and compare.'
+        if mode=='equivalence_check':
+            q=rf'y={a}(x+{b})\quad\text{{and}}\quad y={a}x+{b}'
+            answer=0
+            intro='Determine whether the two rules represent the same relationship. Enter 1 for yes or 0 for no:'
+            rows=['Expand the first formula.',show(rf'{a}(x+{b})={a}x+{a*b}'),'Compare the constant terms.',show(rf'{a*b}\ne {b}')]
+            return q,intro,answer,r'a(b+c)=ab+ac','Different constant terms make the two rules different.',rows,'Expand brackets and compare the constant terms.'
+        if mode=='verbal_to_formula':
+            q=rf'\text{{Multiply the input by {a} and add {b}.}}'
+            answer=a*x+b
+            intro=f'Use the verbal rule to determine the output when the input is {x}:'
+        elif mode=='matching_pair':
+            answer=a*x+b
+            q=rf'{_function_flow(x,a,b)}'
+            intro='Use the flow diagram to determine the output:'
+        else:
+            q=rf'{_function_table([1,2,3],[a+b,2*a+b,3*a+b])}'
+            intro=f'The table represents a linear rule. Determine the output when the input is {x}:'
+        rows=['Identify the common rule connecting input and output.',show(formula),'Substitute the input value.',show(rf'y={a}({x})+{b}={answer}')]
+        return q,intro,answer,formula,'Tables, flow diagrams and verbal descriptions can represent one rule.',rows,'Translate the representation into a formula.'
+    if skill=='Missing Inputs and Outputs':
+        if mode in ('unknown_input','two_step_inverse','inverse_square'):
+            if mode=='inverse_square':
+                x=randint(2,8)
+                answer=x
+                q=rf'x^2={x*x},\quad x>0'
+                intro='Determine the positive input x:'
+                formula=r'x=\sqrt{y}'
+                rows=['Find the positive square root.',show(rf'x=\sqrt{{{x*x}}}={x}')]
+                return q,intro,answer,formula,'The positive square root reverses squaring.',rows,'Find the number whose square is the output.'
+            answer=x
+            q=rf'\boxed{{\square}}\xrightarrow{{\times{a}}}\xrightarrow{{+{b}}}\boxed{{{a*x+b}}}'
+            intro='Calculate the missing input in the flow diagram:'
+            rows=['Subtract the final addition.',show(rf'{a*x+b}-{b}={a*x}'),'Divide by the multiplying factor.',show(rf'{a*x}\div{a}={x}')]
+            return q,intro,answer,formula,'Reverse the two steps from the output back to the input.',rows,'Undo the operations from right to left.'
+        xs=[x,x+1,x+2]
+        ys=[a*t+b for t in xs]
+        missing=randint(0,2)
+        q=_function_table(xs,ys,missing)
+        answer=ys[missing]
+        intro='Determine the missing output in the table:'
+        rows=['Read the matching input.',show(rf'x={xs[missing]}'),'Apply the linear rule.',show(rf'{a}({xs[missing]})+{b}={answer}')]
+        return q,intro,answer,formula,'Every input has an output determined by the same rule.',rows,'Determine the rule from the completed columns.'
+    context = {
+        'taxi_fare':('A taxi charges a fixed booking fee of R{b} and R{a} for every kilometre travelled.', 'Calculate the fare for a journey of {x} km.', 'R'),
+        'printing_cost':('A printing shop charges R{b} for setup and R{a} for each page printed.', 'Calculate the total cost of printing {x} pages.', 'R'),
+        'water_tank':('A water tank initially contains {b} litres. A pump adds {a} litres every minute.', 'How many litres are in the tank after {x} minutes?', 'litres'),
+        'tickets':('An event organiser has already sold {b} tickets. A further {a} tickets are sold every hour.', 'How many tickets have been sold after {x} hours?', 'tickets'),
+        'savings':('A learner has saved R{b} and saves another R{a} every week.', 'How much money has been saved after {x} weeks?', 'R'),
+        'perimeter':('A rectangle has a fixed width of {b} cm and a length that is {a} times the input x.', 'Determine the perimeter when x is {x}.', 'cm'),
+        'mobile_data':('A mobile service charges a fixed fee of R{b} and R{a} for each unit of data used.', 'Calculate the bill for {x} units of data.', 'R'),
+        'delivery_charge':('A delivery service charges R{b} as a base fee and R{a} per kilometre.', 'Calculate the delivery fee for {x} km.', 'R'),
+    }
+    stem, query, unit=context[mode]
+    x=randint(2,9)
+    q=rf'\begin{{array}}{{l}}\text{{{stem.format(a=a,b=b,x=x)}}}\\\text{{{query.format(x=x)}}}\end{{array}}'
+    answer=a*x+b if mode!='perimeter' else 2*(a*x+b)
+    formula=rule if mode!='perimeter' else rf'P=2({a}x+{b})'
+    rows=['Write the formula for the situation.',show(formula),'Substitute the given value.',show(rf'{a}({x})+{b}={a*x+b}' if mode!='perimeter' else rf'P=2({a*x}+{b})={answer}')]
+    return q,'Solve the following problem:',answer,formula,'Translate the situation into an input-output rule, then substitute.',rows,'Identify the fixed amount and the amount that changes with the input.'
+
+def _function_rule_choice(skill, level, question_type):
+    a=randint(2,7 if level=='foundation' else 10)
+    b=randint(3,14)
+    inputs=[1,2,3,4]
+    outputs=[a*x+b for x in inputs]
+    correct=rf'y={a}x+{b}'
+    alternatives=[(a+1,b),(a-1,b),(a,b+2),(a,b-2),(b,a),(a,-b),(a+2,b-1),(a-2,b+1)]
+    options=[correct]
+    for slope,constant in alternatives:
+        expr=rf'y={slope}x{constant:+d}'
+        if (slope,constant)!=(a,b) and expr not in options:
+            options.append(expr)
+        if len(options)==(4 if question_type=='dropdown' else 6):break
+    assert len(options)==(4 if question_type=='dropdown' else 6)
+    shuffle(options)
+    if skill=='Finding the Rule':
+        q=_function_table(inputs,outputs)
+        instruction='Study the table and select the general formula that represents the relationship:'
+    else:
+        q=rf'{_function_flow(2,a,b)}\qquad {_function_table(inputs,outputs)}'
+        instruction='The flow diagram and table represent the same relationship. Select its general formula:'
+    steps=['Determine the change in output as x increases by one.',mathjax(rf'{outputs[1]}-{outputs[0]}={a}'),'Use an input-output pair to determine the constant.',mathjax(rf'{outputs[0]}-{a}({inputs[0]})={b}'),'Write the rule.',mathjax(correct)]
+    private={'answer':correct,'answer_mathjax':mathjax(correct),'solution':sections(q,rf'y=mx+c','The coefficient is the constant change in output; the constant is found by substitution.',steps,correct),'display_type':question_type,'mcq_options':[{'value':letter,'mathjax':mathjax(v),'label':v} for letter,v in zip('ABCDEF',options)],'correct_choice':'ABCDEF'[options.index(correct)]}
+    return q,instruction,'mcq',0,private,'Find the change in output, then use a known pair to determine the constant.'
+
+def _function_generate(level, skill, question_type=None):
+    if skill in ('Finding the Rule','Equivalent Representations') and question_type in ('mcq','dropdown'):
+        return _function_rule_choice(skill,level,question_type)
+    mode=_function_mode(skill,level)
+    q,instruction,result,formula,reason,steps,hint=_function_construct(skill,mode,level)
+    answer=str(result)
+    if question_type=='true_false':
+        actual=choice([True,False])
+        proposed=result if actual else result+choice([-4,-3,-2,-1,1,2,3,4])
+        q=rf'\begin{{array}}{{l}}{q}\\[5pt]\text{{Proposed answer: }}{proposed}\end{{array}}'
+        instruction='Determine whether the proposed answer is true or false:'
+        final=r'\text{True}' if actual else r'\text{False}'
+        private={'answer':final,'answer_mathjax':mathjax(final),'solution':sections(q,formula,reason,steps+['Compare the calculated result with the proposed answer.',mathjax(rf'{result} {"=" if actual else chr(92)+"ne"} {proposed}')],final),'display_type':'true_false','mcq_options':[{'value':'A','mathjax':mathjax(r'\text{True}'),'label':'True'},{'value':'B','mathjax':mathjax(r'\text{False}'),'label':'False'}],'correct_choice':'A' if actual else 'B'}
+        return q,instruction,'mcq',result,private,hint
+    private={'answer':answer,'answer_mathjax':mathjax(answer),'solution':sections(q,formula,reason,steps,answer)}
+    if question_type in ('mcq','dropdown'):
+        count=4 if question_type=='dropdown' else 6
+        candidates=[result]
+        offsets=sample([-13,-11,-9,-7,-5,-4,-3,-2,-1,1,2,3,4,5,7,9,11,13],18)
+        for d in offsets:
+            v=result+d
+            if v not in candidates:
+                candidates.append(v)
+            if len(candidates)==count:break
+        shuffle(candidates)
+        letters='ABCDEF'[:count]
+        private.update({'display_type':question_type,'mcq_options':[{'value':ch,'mathjax':mathjax(str(v)),'label':str(v)} for ch,v in zip(letters,candidates)],'correct_choice':letters[candidates.index(result)]})
+        return q,instruction+' Select the correct answer.' if question_type=='mcq' else instruction+' Select your answer from the dropdown.','mcq',result,private,hint
+    return q,instruction,'integer',result,private,hint
