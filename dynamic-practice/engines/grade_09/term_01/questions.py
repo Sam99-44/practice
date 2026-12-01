@@ -2,6 +2,9 @@ from random import randint, choice, sample, shuffle
 from threading import Lock
 from math import isqrt
 from fractions import Fraction
+from contextvars import ContextVar
+from html import escape as _svg_escape
+from base64 import urlsafe_b64encode
 from ... import mathjax, sections
 
                                                                                 
@@ -1783,21 +1786,74 @@ def _function_mode(skill, level):
             _FUNCTION_DECKS[key] = values
         return _FUNCTION_DECKS[key].pop()
 
+_FUNCTION_DIAGRAM_CONTEXT = ContextVar('_FUNCTION_DIAGRAM_CONTEXT', default=None)
+
+def _diagram_text(value):
+    return _svg_escape(str(value))
+
+def _diagram_register(tex, svg):
+    bucket = _FUNCTION_DIAGRAM_CONTEXT.get()
+    if bucket is not None:
+        bucket.append((tex, svg))
+    return tex
+
 def _function_table(xs, ys, blank=-1):
     heads = ' & '.join(str(v) for v in xs)
     cells = ' & '.join(r'\square' if i == blank else str(v) for i, v in enumerate(ys))
-    return rf'\begin{{array}}{{c|{"c"*len(xs)}}}x&{heads}\\\hline y&{cells}\end{{array}}'
+    tex = rf'\begin{{array}}{{|c|{"|c"*len(xs)}|}}\hline x&{heads}\\\hline y&{cells}\\\hline\end{{array}}'
+    count = len(xs) + 1
+    step = 86 if count < 6 else 72
+    width = count * step + 20
+    height = 118
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-label="Table of input and output values" style="max-width:100%;height:auto">', '<rect width="100%" height="100%" fill="white"/>']
+    for i in range(count+1):
+        xx = 10 + i*step
+        parts.append(f'<path d="M{xx} 10V108" stroke="#222" stroke-width="1.5"/>')
+    for yy in (10,59,108):
+        parts.append(f'<path d="M10 {yy}H{10+count*step}" stroke="#222" stroke-width="1.5"/>')
+    for row, values in enumerate((['x',*xs], ['y',*[('?' if i == blank else v) for i,v in enumerate(ys)]])):
+        for col, value in enumerate(values):
+            xx = 10 + col*step + step/2
+            yy = 43 if row == 0 else 92
+            parts.append(f'<text x="{xx:g}" y="{yy}" text-anchor="middle" font-family="Times New Roman,serif" font-size="22" fill="#111">{_diagram_text(value)}</text>')
+    parts.append('</svg>')
+    return _diagram_register(tex, ''.join(parts))
 
-def _function_flow(x, a, b, two=True, square=False, hidden=False):
-    start = rf'\boxed{{{x}}}'
+def _function_flow_svg(x, a, b, square=False, hidden=False, missing_input=False):
+    values = [x-2,x-1,x,x+1,x+2]
+    rows = [50,98,146,194,242]
+    label1 = 'square' if square else f'× {a}'
+    label2 = f'+ {b}' if b >= 0 else f'− {abs(b)}'
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 292" role="img" aria-label="Input operation output flow diagram" style="max-width:100%;height:auto">', '<rect width="100%" height="100%" fill="white"/>', '<defs><marker id="dp-flow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6Z" fill="#222"/></marker></defs>']
+    parts.extend(['<rect x="228" y="101" width="124" height="91" rx="12" fill="white" stroke="#222" stroke-width="2"/>','<rect x="480" y="101" width="124" height="91" rx="12" fill="white" stroke="#222" stroke-width="2"/>'])
+    for xx, txt in ((290,label1),(542,label2)):
+        parts.append(f'<text x="{xx}" y="155" text-anchor="middle" font-family="Times New Roman,serif" font-size="28" fill="#111">{_diagram_text(txt)}</text>')
+    parts.append('<path d="M352 146H480" fill="none" stroke="#222" stroke-width="2" marker-end="url(#dp-flow-arrow)"/>')
+    for i,(v,yy) in enumerate(zip(values,rows)):
+        ix = '?' if missing_input and i==2 else v
+        out = v*v+b if square else a*v+b
+        oy = out if missing_input and i==2 else ('?' if i==2 else '')
+        parts.append(f'<text x="55" y="{yy+7}" font-family="Times New Roman,serif" text-anchor="middle" font-size="23" fill="#111">{_diagram_text(ix)}</text>')
+        ey = 122 + i*12
+        parts.append(f'<path d="M91 {yy}L227 {ey}" stroke="#222" stroke-width="1.6" fill="none" marker-end="url(#dp-flow-arrow)"/>')
+        parts.append(f'<path d="M604 {ey}L747 {yy}" stroke="#222" stroke-width="1.6" fill="none" marker-end="url(#dp-flow-arrow)"/>')
+        if oy != '':
+            parts.append(f'<text x="790" y="{yy+7}" text-anchor="middle" font-family="Times New Roman,serif" font-size="23" fill="#111">{_diagram_text(oy)}</text>')
+    parts.append('</svg>')
+    return ''.join(parts)
+
+def _function_flow(x, a, b, two=True, square=False, hidden=False, missing_input=False):
+    start = r'\boxed{\square}' if missing_input else rf'\boxed{{{x}}}'
     middle = rf'\boxed{{{a*x}}}' if two else ''
     out = x*x+b if square else a*x+b
-    end = r'\boxed{\square}' if hidden else rf'\boxed{{{out}}}'
+    end = rf'\boxed{{{out}}}' if missing_input else r'\boxed{\square}'
     if square:
-        return rf'{start}\xrightarrow{{\text{{square}}}}\boxed{{{x*x}}}\xrightarrow{{+{b}}}{end}'
-    if two:
-        return rf'{start}\xrightarrow{{\times {a}}}{middle}\xrightarrow{{+{b}}}{end}'
-    return rf'{start}\xrightarrow{{\times {a},\ +{b}}}{end}'
+        tex = rf'{start}\xrightarrow{{\text{{square}}}}\boxed{{{x*x}}}\xrightarrow{{+{b}}}{end}'
+    elif two:
+        tex = rf'{start}\xrightarrow{{\times {a}}}{middle}\xrightarrow{{+{b}}}{end}'
+    else:
+        tex = rf'{start}\xrightarrow{{\times {a},\ +{b}}}{end}'
+    return _diagram_register(tex, _function_flow_svg(x,a,b,square,hidden,missing_input))
 
 def _function_construct(skill, mode, level):
     advanced = level == 'advanced'
@@ -1990,7 +2046,7 @@ def _function_construct(skill, mode, level):
                 rows=['Find the positive square root.',show(rf'x=\sqrt{{{x*x}}}={x}')]
                 return q,intro,answer,formula,'The positive square root reverses squaring.',rows,'Find the number whose square is the output.'
             answer=x
-            q=rf'\boxed{{\square}}\xrightarrow{{\times{a}}}\xrightarrow{{+{b}}}\boxed{{{a*x+b}}}'
+            q=_function_flow(x,a,b,missing_input=True)
             intro='Calculate the missing input in the flow diagram:'
             rows=['Subtract the final addition.',show(rf'{a*x+b}-{b}={a*x}'),'Divide by the multiplying factor.',show(rf'{a*x}\div{a}={x}')]
             return q,intro,answer,formula,'Reverse the two steps from the output back to the input.',rows,'Undo the operations from right to left.'
@@ -2045,7 +2101,7 @@ def _function_rule_choice(skill, level, question_type):
     private={'answer':correct,'answer_mathjax':mathjax(correct),'solution':sections(q,rf'y=mx+c','The coefficient is the constant change in output; the constant is found by substitution.',steps,correct),'display_type':question_type,'mcq_options':[{'value':letter,'mathjax':mathjax(v),'label':v} for letter,v in zip('ABCDEF',options)],'correct_choice':'ABCDEF'[options.index(correct)]}
     return q,instruction,'mcq',0,private,'Find the change in output, then use a known pair to determine the constant.'
 
-def _function_generate(level, skill, question_type=None):
+def _function_generate_core(level, skill, question_type=None):
     if skill in ('Finding the Rule','Equivalent Representations') and question_type in ('mcq','dropdown'):
         return _function_rule_choice(skill,level,question_type)
     mode=_function_mode(skill,level)
@@ -2074,3 +2130,26 @@ def _function_generate(level, skill, question_type=None):
         private.update({'display_type':question_type,'mcq_options':[{'value':ch,'mathjax':mathjax(str(v)),'label':str(v)} for ch,v in zip(letters,candidates)],'correct_choice':letters[candidates.index(result)]})
         return q,instruction+' Select the correct answer.' if question_type=='mcq' else instruction+' Select your answer from the dropdown.','mcq',result,private,hint
     return q,instruction,'integer',result,private,hint
+
+
+def _function_generate(level, skill, question_type=None):
+    entries = []
+    token = _FUNCTION_DIAGRAM_CONTEXT.set(entries)
+    try:
+        result = _function_generate_core(level,skill,question_type)
+    finally:
+        _FUNCTION_DIAGRAM_CONTEXT.reset(token)
+    if not entries:
+        return result
+    q, instruction, kind, value, private, hint = result
+    diagrams = []
+    for tex, svg in entries:
+        if tex in q:
+            q = q.replace(tex, r'\,', 1)
+            diagrams.append(svg)
+    if diagrams:
+        q = q.replace(r'\qquad', r'\;').strip()
+        if q in (r'\,', '', r'{\,}'):
+            q = r'\,'
+        q += ''.join('[[PO_DIAGRAM:'+urlsafe_b64encode(svg.encode('utf-8')).decode('ascii').rstrip('=')+']]' for svg in diagrams)
+    return q, instruction, kind, value, private, hint
