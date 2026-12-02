@@ -433,8 +433,8 @@ FAMILIES = {
    'advanced': ['exam_fraction_product','exam_fraction_bracket','exam_division_power','exam_roots_fraction','exam_powers_order','exam_negative_brackets'],
  },
  'Solving Problems with Integers': {
-   'foundation':['age_years_ago','age_years_ahead','shop_change','shop_return','shop_shortfall','stock_delivery','stock_sales','stock_returns','savings_goal','debt_payment','bank_balance','lift_floors','temperature_change','temperature_difference','sports_points','match_goal_difference','depth_change','height_difference','library_overdue','bus_passengers','market_profit','phone_credit'],
-   'advanced':['age_three_people','age_difference_future','budget_multiple_items','shop_refund_debt','shop_target_sales','stock_reverse','stock_damaged','stock_warehouse_transfer','savings_reverse','debt_sequence','bank_fee_balance','lift_reverse','lift_multi_stage','temperature_reverse','temperature_change_combination','sports_signed_scoring','league_points','depth_comparison','sea_level_round_trip','distance_reverse','event_ticket_balance','small_business_profit','inventory_stocktake','multi_person_gifts']},
+   'foundation':['age_years_ago','age_years_ahead','shop_change','shop_return','shop_shortfall','stock_delivery','stock_sales','stock_returns','savings_goal','debt_payment','bank_balance','classroom_attendance','sweets_shared','test_correction','sports_points','match_goal_difference','friend_money','lunch_balance','library_overdue','bus_passengers','market_profit','phone_credit'],
+   'advanced':['age_three_people','age_difference_future','budget_multiple_items','shop_refund_debt','shop_target_sales','stock_reverse','stock_damaged','stock_warehouse_transfer','savings_reverse','debt_sequence','bank_fee_balance','marks_recheck','quiz_team_results','sweets_trading','classroom_groups','sports_signed_scoring','league_points','class_fund_difference','gift_cost_sharing','test_marks_reverse','event_ticket_balance','small_business_profit','inventory_stocktake','multi_person_gifts']},
 }
 _lock=Lock()
 _decks={}
@@ -899,6 +899,79 @@ def _word_problem(mode, level):
             'Add both contributions, then subtract the amount spent.',
             [('Combine the contributions.',rf'{first}+{second}={first+second}'),('Subtract the cost.',rf'{first+second}-{spend}={first+second-spend}')],
             'A negative amount means their contributions were not enough.')
+    if mode=='classroom_attendance':
+        first=choice(['Linda','Lerato','Amina','Ayanda','Thabo','Neo'])
+        boys=randint(9,19); girls=randint(11,22); absent=randint(2,min(7,boys+girls-1))
+        return story([f'{first} counts {boys} boys and {girls} girls in a Grade 9 classroom.',f'On Monday, {absent} learners are absent. How many learners are present?'],boys+girls-absent,
+            'Add the two groups, then remove the learners who are absent.',
+            [('Find the total class size.',rf'{boys}+{girls}={boys+girls}'),('Subtract those absent.',rf'{boys+girls}-{absent}={boys+girls-absent}')],
+            'Absent learners are counted in the class but are not present.')
+    if mode=='sweets_shared':
+        first=choice(['Linda','Nomsa','Lebo','Amina','Sibusiso','Tumi']); packets=randint(2,5); per=randint(6,12); given=randint(4,packets*per-2)
+        return story([f'{first} buys {packets} packets of sweets, with {per} sweets in each packet.',f'{first} gives {given} sweets to friends. How many sweets remain?'],packets*per-given,
+            'Find the number of sweets purchased before subtracting those shared.',
+            [('Calculate all the sweets.',rf'{packets}\times{per}={packets*per}'),('Subtract the sweets given away.',rf'{packets*per}-{given}={packets*per-given}')],
+            'Multiply the number of packets by sweets per packet first.')
+    if mode=='test_correction':
+        name=choice(['Linda','Thabo','Amina','Lerato','Kabelo','Nandi']); mark=randint(30,64); gained=randint(2,11); lost=randint(1,5)
+        return story([f'{name} initially scores {mark} marks on a Mathematics test.',f'A recheck adds {gained} marks, but {lost} marks are deducted for an incorrect answer. Calculate the revised mark.'],mark+gained-lost,
+            'Add the marks awarded after rechecking, then subtract the deduction.',
+            [('Add the extra marks.',rf'{mark}+{gained}={mark+gained}'),('Subtract the deduction.',rf'{mark+gained}-{lost}={mark+gained-lost}')],
+            'An awarded mark is positive; a deduction is negative.')
+    if mode=='friend_money':
+        first=choice(['Linda','Amina','Karabo','Lerato','Tumi']); second=choice(['Thabo','Kabelo','Sipho','Neo','Sibusiso']); money=randint(22,75); loan=randint(8,20); repaid=randint(3,loan-1)
+        return story([f'{first} has R{money} and lends R{loan} to {second}.',f'{second} repays R{repaid}. How much money does {first} now have?'],money-loan+repaid,
+            'Lending lowers the available money; repayment raises it.',
+            [('Subtract the amount lent.',rf'{money}-{loan}={money-loan}'),('Add the repayment.',rf'{money-loan}+{repaid}={money-loan+repaid}')],
+            'Treat money lent as a decrease and money repaid as an increase.')
+    if mode=='lunch_balance':
+        name=choice(['Mpho','Linda','Zanele','Amina','Tumi','Tshepo']); balance=randint(35,90); snack=randint(12,24); drink=randint(7,14); topup=randint(10,28)
+        return story([f'{name} has R{balance} on a school tuck-shop card.',f'A snack costs R{snack} and a drink costs R{drink}. After buying both, {name} loads another R{topup} onto the card. Calculate the new balance.'],balance-snack-drink+topup,
+            'Subtract both purchases from the initial balance, then add the top-up.',
+            [('Find the total cost.',rf'{snack}+{drink}={snack+drink}'),('Deduct the purchases.',rf'{balance}-{snack+drink}={balance-snack-drink}'),('Add the top-up.',rf'{balance-snack-drink}+{topup}={balance-snack-drink+topup}')],
+            'Spending decreases the balance; loading money increases it.')
+    if mode=='marks_recheck':
+        name=choice(['Linda','Mpho','Amina','Thabo','Nandi']); initial=randint(36,75); extra=randint(4,12); penalty=randint(2,8); final=initial+extra-penalty
+        return story([f'After a test recheck, {name} has {final} marks.',f'The teacher added {extra} marks but deducted {penalty} marks. How many marks did {name} have before the recheck?'],initial,
+            'Undo the deduction and the extra marks to find the original total.',
+            [('Undo the deduction.',rf'{final}+{penalty}={final+penalty}'),('Remove the extra marks.',rf'{final+penalty}-{extra}={initial}')],
+            'Work backwards from the revised mark.')
+    if mode=='quiz_team_results':
+        team=choice(['the Blue team','the Green team','Linda and her friends','the Grade 9A team','the school quiz team']); correct=randint(5,12); wrong=randint(2,7); good=randint(3,6); bad=randint(2,4); bonus=randint(3,12)
+        return story([f'In a school quiz, {team} earns {good} points for each correct answer and loses {bad} points for each wrong answer.',f'They get {correct} correct and {wrong} wrong, and earn {bonus} bonus points. Calculate their final score.'],correct*good-wrong*bad+bonus,
+            'Combine the earned points, penalties and bonus marks.',
+            [('Find the positive points.',rf'{correct}\times{good}={correct*good}'),('Find points lost.',rf'{wrong}\times{bad}={wrong*bad}'),('Combine all points.',rf'{correct*good}-{wrong*bad}+{bonus}={correct*good-wrong*bad+bonus}')],
+            'Wrong answers reduce the score; bonus points increase it.')
+    if mode=='sweets_trading':
+        name=choice(['Lerato','Linda','Amina','Sanele','Thabo']); packet=randint(3,7); per=randint(5,11); share=randint(6,18); exchange=randint(4,14)
+        return story([f'{name} has {packet} packets of sweets containing {per} sweets each.',f'After giving {share} sweets to friends, {name} receives {exchange} more. Calculate the final number of sweets.'],packet*per-share+exchange,
+            'Calculate the original sweets, then account for the two changes.',
+            [('Find the initial quantity.',rf'{packet}\times{per}={packet*per}'),('Subtract the sweets shared.',rf'{packet*per}-{share}={packet*per-share}'),('Add the sweets received.',rf'{packet*per-share}+{exchange}={packet*per-share+exchange}')],
+            'Apply the changes in the order they happen.')
+    if mode=='classroom_groups':
+        name=choice(['Ms Dlamini','Mr Nkosi','Ms Mokoena','Ms Naidoo']); girls=randint(13,23); boys=randint(12,22); moved=randint(2,min(8,boys-2)); joined=randint(1,6)
+        return story([f'{name} has {girls} girls and {boys} boys in a class.',f'{moved} learners leave for a sports event and {joined} learners join the class. How many learners are now in the room?'],girls+boys-moved+joined,
+            'Add the two groups, then subtract those leaving and add those arriving.',
+            [('Calculate the original class size.',rf'{girls}+{boys}={girls+boys}'),('Subtract those leaving.',rf'{girls+boys}-{moved}={girls+boys-moved}'),('Add those arriving.',rf'{girls+boys-moved}+{joined}={girls+boys-moved+joined}')],
+            'Count changes to the class size rather than changing the original numbers of boys and girls separately.')
+    if mode=='class_fund_difference':
+        name=choice(['Linda','Amina','Thabo','Lerato','Karabo']); cash=randint(70,150); bought=randint(3,7); each=randint(12,22); raised=randint(20,75)
+        return story([f'{name} manages R{cash} in a class fund.',f'The class buys {bought} notebooks at R{each} each and raises another R{raised}. Find the final signed balance of the class fund.'],cash-bought*each+raised,
+            'Subtract the notebook expense, then add the money raised.',
+            [('Calculate the notebook cost.',rf'{bought}\times{each}={bought*each}'),('Deduct the cost.',rf'{cash}-{bought*each}={cash-bought*each}'),('Add fundraising money.',rf'{cash-bought*each}+{raised}={cash-bought*each+raised}')],
+            'A balance can be negative if expenses exceed the available money.')
+    if mode=='gift_cost_sharing':
+        name=choice(['Lerato','Linda','Amina','Neo']); friends=randint(3,6); paid=randint(25,65); price=randint(140,370); contribution=friends*paid
+        return story([f'{name} and friends collect money for a class gift. {friends} friends each contribute R{paid}.',f'The gift costs R{price}. Calculate the signed amount left over or still needed.'],contribution-price,
+            'Find the total amount collected, then compare it with the gift price.',
+            [('Calculate the contributions.',rf'{friends}\times{paid}={contribution}'),('Subtract the gift price.',rf'{contribution}-{price}={contribution-price}')],
+            'A negative answer indicates a shortfall.')
+    if mode=='test_marks_reverse':
+        name=choice(['Linda','Thabo','Amina','Karabo','Nandi']); original=randint(35,68); extra=randint(5,14); deducted=randint(3,11); revised=original+extra-deducted
+        return story([f'{name} receives a revised test mark of {revised}.',f'The teacher added {extra} marks for correct working and deducted {deducted} marks for an error. Determine the original mark.'],original,
+            'Reverse the two adjustments to recover the original mark.',
+            [('Undo the deduction.',rf'{revised}+{deducted}={revised+deducted}'),('Undo the added marks.',rf'{revised+deducted}-{extra}={original}')],
+            'Reverse the adjustments in the opposite order.')
     raise ValueError(f'Unknown Grade 9 integer word-problem family: {mode}')
 
 def _build(skill, mode, level):
@@ -1596,45 +1669,45 @@ def _exp_question(skill, mode, level):
         return out(q,n+1,'Move one factor of ten from the coefficient into the exponent.',steps1('Rewrite the coefficient.',rf'{coeff}=\dfrac{{{coeff}}}{{10}}\times10',rf'{coeff}\times10^{n}=\dfrac{{{coeff}}}{{10}}\times10^{n+1}',rf'x={n+1}'),r'1\le a<10','Find x:')
 
     if skill == 'Solving Problems with Exponents':
-        instruction='Read the problem and calculate:'
+        instruction='Without using a calculator, calculate:'
         if mode == 'doubling_cells':
-            q=rf'\text{{A culture starts with {b} cells and doubles {n} times. How many cells are there?}}'
+            q=rf'{b}\times2^{n}'
             v=b*2**n
-            return out(q,v,'Each doubling multiplies the number of cells by two.',steps1('Use repeated doubling.',rf'{b}\times2^{n}={b}\times{2**n}={v}'),r'\text{Final}=\text{Initial}\times2^n',instruction,'Write the multiplication model for repeated doubling.')
+            return out(q,v,'Evaluate the power of two, then multiply by the coefficient.',steps1('Evaluate the power first.',rf'{b}\times2^{n}={b}\times{2**n}={v}'),r'a\times2^n',instruction,'Evaluate the exponent before multiplying.')
         if mode == 'square_tiles':
-            q=rf'\text{{A square display has {b*3} tiles in each row. How many tiles are used?}}'
+            q=rf'({b*3})^2'
             side=b*3;v=side*side
-            return out(q,v,'A square display has the same number of rows and columns.',steps1('Square the number in one row.',rf'{side}^2={side}\times{side}={v}'),r'A=s^2',instruction,'Count rows and columns in a square arrangement.')
+            return out(q,v,'Square the number inside the brackets.',steps1('Evaluate the square.',rf'{side}^2={side}\times{side}={v}'),r'a^2=a\times a',instruction,'Multiply the bracketed number by itself.')
         if mode == 'cube_boxes':
-            q=rf'\text{{A cube-shaped stack is {b} boxes wide, high and deep. How many boxes are there?}}'
-            return out(q,b**3,'A cubic arrangement uses three equal dimensions.',steps1('Multiply all three dimensions.',rf'{b}^3={b}\times{b}\times{b}={b**3}'),r'V=s^3',instruction,'A cube has three equal dimensions.')
+            q=rf'{b}^3'
+            return out(q,b**3,'Evaluate the cube as repeated multiplication.',steps1('Calculate the third power.',rf'{b}^3={b}\times{b}\times{b}={b**3}'),r'a^3=a\times a\times a',instruction,'Multiply the base by itself three times.')
         if mode == 'tenfold_savings':
-            q=rf'\text{{A charity has R{b} and its total becomes ten times larger each round for {n} rounds. Find the final amount in rand.}}'
+            q=rf'{b}\times10^{n}'
             v=b*10**n
-            return out(q,v,'Multiply by ten for each round of growth.',steps1('Use a power of ten.',rf'{b}\times10^{n}={b}\times{10**n}={v}'),r'A=A_0\times10^n',instruction,'Identify the growth factor and the number of rounds.')
+            return out(q,v,'Evaluate the power of ten and multiply.',steps1('Calculate the power of ten.',rf'{b}\times10^{n}={b}\times{10**n}={v}'),r'a\times10^n',instruction,'Calculate the exponent first.')
         if mode == 'powers_of_two_seats':
-            q=rf'\text{{A hall has {b} sections, each with {2**n} seats. How many seats are there?}}'
-            v=b*2**n
-            return out(q,v,'Multiply the number of sections by the number of seats per section.',steps1('Calculate seats per section then total.',rf'{b}\times2^{n}={b}\times{2**n}={v}'),r'T=\text{sections}\times\text{seats per section}',instruction,'Calculate one section first.')
+            q=rf'{b}\times2^{n}+{m}'
+            v=b*2**n+m
+            return out(q,v,'Evaluate the power, multiply, then add.',steps1('Apply the order of operations.',rf'{b}\times{2**n}+{m}={b*2**n}+{m}={v}'),r'\text{Powers before multiplication and addition}',instruction,'Evaluate the power before multiplying and adding.')
         if mode == 'growth_reverse':
-            q=rf'\text{{A shop now stores {b*2**n} items after doubling its stock {n} times. How many items did it start with?}}'
+            q=rf'\dfrac{{{b*2**n}}}{{2^{n}}}'
             v=b
-            return out(q,v,'Undo repeated doubling by dividing by the matching power of two.',steps1('Divide by the growth factor.',rf'\dfrac{{{b*2**n}}}{{2^{n}}}=\dfrac{{{b*2**n}}}{{{2**n}}}={b}'),r'\text{Initial}=\dfrac{\text{Final}}{2^n}',instruction,'Work backwards using inverse operations.')
+            return out(q,v,'Evaluate the power of two in the denominator, then divide.',steps1('Evaluate the denominator first.',rf'\dfrac{{{b*2**n}}}{{2^{n}}}=\dfrac{{{b*2**n}}}{{{2**n}}}={b}'),r'a\div2^n',instruction,'Use the power of two in the denominator.')
         if mode == 'network_nodes':
-            q=rf'\text{{A network has {b} starting branches. Each branch splits into {m} at each of {n} stages. How many end branches are there?}}'
+            q=rf'{b}\times{m}^{n}'
             v=b*m**n
-            return out(q,v,'Multiply by the same branching factor at each stage.',steps1('Apply repeated multiplication.',rf'{b}\times{m}^{n}={b}\times{m**n}={v}'),r'T=b\times r^n',instruction,'Use an exponent for repeated branching.')
+            return out(q,v,'Evaluate the exponent, then multiply by the coefficient.',steps1('Evaluate the power.',rf'{b}\times{m}^{n}={b}\times{m**n}={v}'),r'a\times b^n',instruction,'Calculate the power before multiplying.')
         if mode == 'warehouse_cartons':
-            q=rf'\text{{A depot has {b} pallets. Every pallet carries {m} layers with {m} cartons per layer. How many cartons are there?}}'
+            q=rf'{b}\times{m}^2'
             v=b*m*m
-            return out(q,v,'Each pallet has a square number of cartons.',steps1('Calculate cartons per pallet.',rf'{m}^2={m*m}',rf'{b}\times{m*m}={v}'),r'T=bm^2',instruction,'First calculate cartons on one pallet.')
+            return out(q,v,'Square the second factor before multiplying.',steps1('Evaluate the square.',rf'{m}^2={m*m}',rf'{b}\times{m*m}={v}'),r'a\times b^2',instruction,'Calculate the exponent first.')
         if mode == 'bacteria_two_stage':
-            q=rf'\text{{A lab starts with {b} bacteria. The bacteria triple {n} times, then double once. How many are there?}}'
+            q=rf'{b}\times3^{n}\times2'
             v=b*3**n*2
-            return out(q,v,'Apply the repeated tripling before the last doubling.',steps1('Calculate the growth over the first stages.',rf'{b}\times3^{n}={b*3**n}',rf'{b*3**n}\times2={v}'),r'T=\text{Initial}\times3^n\times2',instruction,'Apply the two growth factors in order.')
-        q=rf'\text{{A survey records {b}\times10^{n} objects per region in {m} regions. How many objects are recorded altogether?}}'
+            return out(q,v,'Apply the order of operations: powers before multiplication.',steps1('Evaluate the exponent first.',rf'{b}\times3^{n}={b*3**n}',rf'{b*3**n}\times2={v}'),r'a\times3^n\times2',instruction,'Evaluate the power before multiplying the factors.')
+        q=rf'{m}\times({b}\times10^{n})'
         v=b*10**n*m
-        return out(q,v,'Multiply the number of regions by the number of objects per region.',steps1('Combine the coefficients.',rf'{m}\times({b}\times10^{n})={m*b}\times10^{n}={v}'),r'T=\text{regions}\times\text{objects per region}',instruction,'Multiply the coefficients before applying the power of ten.')
+        return out(q,v,'Calculate the power of ten, then multiply all factors.',steps1('Multiply the coefficients first.',rf'{m}\times({b}\times10^{n})={m*b}\times10^{n}={v}'),r'a\times(b\times10^n)',instruction,'Multiply the coefficients, then apply the power of ten.')
     raise ValueError(f'Unsupported Grade 9 exponent family: {skill}/{mode}')
 
 
