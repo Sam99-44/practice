@@ -1,3 +1,12 @@
+
+
+
+
+"""Practice Online Dynamic Practice API — mixed typed/MCQ integration.
+
+Place this file at the existing FastAPI entrypoint (usually main.py).
+Requires engines/factorisation.py and engines/marking.py from the MCQ updates.
+"""
 import os
 import re
 import hmac
@@ -135,7 +144,7 @@ def generate_question(
     if is_mcq:
         options = private.get('mcq_options')
         correct_choice = private.get('correct_choice')
-        expected_count = {'mcq': 6, 'true_false': 2, 'dropdown': 4}.get(display_type)
+        expected_count = {'mcq': 6, 'true_false': 2, 'dropdown': 6}.get(display_type)
         if not isinstance(options, list) or expected_count is None or len(options) != expected_count:
             raise HTTPException(500, 'Question generator supplied an invalid number of options.')
         letters = [item.get('value') for item in options if isinstance(item, dict)]
@@ -163,6 +172,7 @@ def generate_question(
         records[question_id] = {
             'owner': request.state.owner,
             'kind': kind,
+            'max_tries': 1 if display_type == 'true_false' else MAX_TRIES,
             'value': value,
             'private': private,
             'hint': hint,
@@ -213,18 +223,18 @@ def submit_answer(submission: Submission, response: Response, request: Request):
         if correct is None:
             return {
                 'status': 'invalid', 'message': message, 'complete': False,
-                'tries': record['tries'], 'remaining': MAX_TRIES - record['tries'],
+                'tries': record['tries'], 'remaining': record.get('max_tries', MAX_TRIES) - record['tries'],
             }
 
         record['tries'] += 1
-        complete = correct or record['tries'] >= MAX_TRIES
+        complete = correct or record['tries'] >= record.get('max_tries', MAX_TRIES)
         result = {
             'question_id': submission.question_id,
             'status': 'correct' if correct else 'incorrect',
             'correct': correct,
             'complete': complete,
             'tries': record['tries'],
-            'remaining': MAX_TRIES - record['tries'],
+            'remaining': record.get('max_tries', MAX_TRIES) - record['tries'],
             'first_try_correct': bool(correct and record['tries'] == 1),
             'message': (message if correct else
                         'Not quite. Check your calculations, then try again.' if not complete else
