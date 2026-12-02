@@ -329,11 +329,11 @@ def _algebra_selections(skill, mode, level, question_type):
             item = value + offset
             if item not in choices:
                 choices.append(item)
-            if len(choices) == 4:
+            if len(choices) == 6:
                 break
         shuffle(choices)
         answer = str(value)
-        private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(question, formula, reason, steps, answer), 'display_type': 'dropdown', 'mcq_options': [{'value': letter, 'mathjax': mathjax(str(item)), 'label': str(item)} for letter, item in zip('ABCD', choices)], 'correct_choice': 'ABCD'[choices.index(value)]}
+        private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(question, formula, reason, steps, answer), 'display_type': 'dropdown', 'mcq_options': [{'value': letter, 'mathjax': mathjax(str(item)), 'label': str(item)} for letter, item in zip('ABCDEF', choices)], 'correct_choice': 'ABCDEF'[choices.index(value)]}
         return question, instruction + ' Select your answer from the dropdown.', 'mcq', value, private, hint
     question, instruction, target, formula, reason, steps, hint = _algebra_question(skill, mode, level)
     if question_type == 'true_false':
@@ -346,11 +346,6 @@ def _algebra_selections(skill, mode, level, question_type):
         private = {'answer': final, 'answer_mathjax': mathjax(final), 'solution': sections(statement, formula, reason, work, final), 'display_type': 'true_false', 'mcq_options': [{'value': 'A', 'mathjax': mathjax(r'\text{True}'), 'label': 'True'}, {'value': 'B', 'mathjax': mathjax(r'\text{False}'), 'label': 'False'}], 'correct_choice': 'A' if is_true else 'B'}
         return statement, 'State if the following statement is True or False:', 'mcq', 0, private, 'Simplify the expression on the left before comparing both sides.'
     choices = _algebra_different_options(target, var=_algebra_y if skill == 'Combining Like Terms' else _algebra_x)
-    if question_type == 'dropdown':
-        choices = choices[:3] + [target] if all(simplify(item-target) != 0 for item in choices[:3]) else choices[:4]
-        if sum(simplify(item - target) == 0 for item in choices) != 1:
-            choices = [target] + [item for item in choices if simplify(item - target) != 0][:3]
-        shuffle(choices)
     answer = _algebra_tex(target)
     private = {'answer': answer, 'answer_mathjax': mathjax(answer), 'solution': sections(question, formula, reason, steps, answer), 'display_type': question_type, 'mcq_options': [{'value': letter, 'mathjax': mathjax(_algebra_tex(item)), 'label': _algebra_tex(item)} for letter, item in zip('ABCDEF', choices)], 'correct_choice': 'ABCDEF'[next(i for i, item in enumerate(choices) if simplify(item - target) == 0)]}
     prompt = 'Select the correct answer from the dropdown:' if question_type == 'dropdown' else instruction
@@ -1106,7 +1101,7 @@ def _integer_true_false(skill, mode, question, value, formula, reason, steps, hi
 
 def _integer_dropdown(skill, mode, question, instruction, value, formula, reason, steps, hint):
                                                                               
-    candidates = [value] + _integer_distractors(value, 3)
+    candidates = [value] + _integer_distractors(value, 5)
     shuffle(candidates)
     private = {
         'answer': str(value), 'answer_mathjax': mathjax(str(value)),
@@ -1114,9 +1109,9 @@ def _integer_dropdown(skill, mode, question, instruction, value, formula, reason
         'display_type': 'dropdown',
         'mcq_options': [
             {'value': letter, 'mathjax': mathjax(str(v)), 'label': str(v)}
-            for letter, v in zip('ABCD', candidates)
+            for letter, v in zip('ABCDEF', candidates)
         ],
-        'correct_choice': 'ABCD'[candidates.index(value)],
+        'correct_choice': 'ABCDEF'[candidates.index(value)],
     }
     if skill == 'Missing Values and Equations':
         prompt = 'Determine the value of x that makes the equation true. Select your answer:'
@@ -1784,7 +1779,7 @@ def _generate_exponents(level, skill, question_type):
             item = value + offset
             if item != value and item not in candidates:
                 candidates.append(item)
-            if len(candidates) == (4 if question_type == 'dropdown' else 6): break
+            if len(candidates) == 6: break
         shuffle(candidates)
         private['mcq_options'] = [
             {'value': letter, 'mathjax': mathjax(_exp_tex(candidate)), 'label': _exp_tex(candidate).replace(r'\dfrac', '').replace('{','').replace('}','') if candidate.denominator == 1 else f'{candidate.numerator}/{candidate.denominator}'}
@@ -2129,8 +2124,8 @@ def _function_rule_choice(skill, level, question_type):
         expr=rf'y={slope}x{constant:+d}'
         if (slope,constant)!=(a,b) and expr not in options:
             options.append(expr)
-        if len(options)==(4 if question_type=='dropdown' else 6):break
-    assert len(options)==(4 if question_type=='dropdown' else 6)
+        if len(options)==6:break
+    assert len(options)==6
     shuffle(options)
     if skill=='Finding the Rule':
         q=_function_table(inputs,outputs)
@@ -2238,7 +2233,7 @@ def _function_generate_core(level, skill, question_type=None):
         return q,instruction,'mcq',answer,private,hint
     private={'answer':final,'answer_mathjax':mathjax(final),'solution':sections(q,formula,reason,rows,final)}
     if question_type in ('mcq','dropdown'):
-        count=6 if question_type=='mcq' else 4
+        count=6
         candidates=[answer]
         offsets=list(range(-12,0))+list(range(1,13))
         shuffle(offsets)
