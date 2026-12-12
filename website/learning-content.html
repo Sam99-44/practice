@@ -10,6 +10,8 @@
 
 <html lang="en">
 <head>
+<script>document.documentElement.classList.add('po-route-starting');</script>
+<style id="po-route-startup">html.po-route-starting .content-area > .portal-panel{display:none!important}html body .content-area > .portal-panel[hidden]{display:none!important}html body .content-area > .portal-panel:not(.active){display:none!important}html body .content-area [hidden].quizzes-full-loader,html body .content-area [hidden].results-full-loader,html body .content-area [hidden].announcements-full-loader,html body .content-area [hidden] .portal-new-loader{display:none!important}</style>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
 <title>Learning Content | Practice Online</title>
@@ -5634,7 +5636,8 @@ const menuToggleBtn=document.getElementById("menuToggleBtn"),menuDropdown=docume
     return;
   }
 
-  const cachedUser=JSON.parse(localStorage.getItem("user")||"{}");
+  let cachedUser={};
+  try{cachedUser=JSON.parse(localStorage.getItem("user")||"{}");}catch(_){localStorage.removeItem("user");}
 
   if(
     cachedUser &&
@@ -5649,12 +5652,10 @@ const menuToggleBtn=document.getElementById("menuToggleBtn"),menuDropdown=docume
      * It is the authoritative authentication/profile response and avoids
      * redirect loops if a display/profile endpoint ever omits a field.
      */
-    const authRes=await fetch(`${API}/api/auth/me`,{
-      cache:"no-store",
-      headers:{Authorization:`Bearer ${token}`}
-    });
+    const authRes=await poAuthResponse();
 
     if(!authRes.ok){
+      if(authRes.status !== 401) throw new Error("Profile service unavailable");
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       location.href="login.html";
@@ -5680,7 +5681,7 @@ const menuToggleBtn=document.getElementById("menuToggleBtn"),menuDropdown=docume
      * A profile fetch failure must not send a completed learner back to setup.
      */
     try{
-      const profileRes=await fetch(`${API}/api/profile/me`,{
+      const profileRes=await poReadWithTimeout(`${API}/api/profile/me`,{
         cache:"no-store",
         headers:{Authorization:`Bearer ${token}`}
       });
@@ -5708,6 +5709,18 @@ const menuToggleBtn=document.getElementById("menuToggleBtn"),menuDropdown=docume
     }
   }
 }
+function poReadWithTimeout(url, options={}){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  return fetch(url,{...options,signal:controller.signal}).finally(()=>clearTimeout(timer));
+}
+let poAuthInFlight=null;
+function poAuthResponse(){
+  if(!poAuthInFlight){
+    poAuthInFlight=poReadWithTimeout(`${API}/api/auth/me`,{cache:"no-store",headers:{Authorization:`Bearer ${token}`}}).finally(()=>{poAuthInFlight=null;});
+  }
+  return poAuthInFlight.then(response=>response.clone());
+}
 loadProfile();
 </script>
 <script>
@@ -5729,20 +5742,17 @@ loadProfile();
   };
 
   async function activatePortalPanel(name){
+    if(!Object.prototype.hasOwnProperty.call(panelMap,name)) name="home";
     portalTabs.forEach(btn => {
       btn.classList.toggle("active", btn.dataset.portalTab === name);
     });
 
     Object.entries(panelMap).forEach(([key,panel]) => {
-      if(panel) panel.classList.toggle("active", key === name);
+      if(panel){panel.classList.toggle("active", key === name);panel.hidden=key!==name;}
     });
 
-    if(name === "grade-challenge"){
-      setTimeout(() => {
-        if(typeof window.hydrateGradeChallengePanel === "function"){
-          window.hydrateGradeChallengePanel();
-        }
-      }, 0);
+    if(name === "quizzes" || name === "grade-challenge"){
+      setTimeout(()=>{if(typeof window.poLoadAssessments === "function") window.poLoadAssessments();},0);
     }
 
     if(name === "results" && !loaded.results){
@@ -5779,6 +5789,7 @@ loadProfile();
   const requested = (location.hash || "").replace("#","").trim();
   const initialName = panelMap[requested] ? requested : "home";
   activatePortalPanel(initialName);
+  document.documentElement.classList.remove("po-route-starting");
 
   window.addEventListener("hashchange", () => {
     const requestedTab = (location.hash || "").replace("#","").trim() || "home";
@@ -6457,9 +6468,9 @@ async function loadPage(){
     const headers = { Authorization: `Bearer ${token}` };
 
     const [meRes, quizzesRes, resultsRes] = await Promise.all([
-      fetch(`${API}/api/auth/me`, { headers }),
-      fetch(`${API}/api/quizzes`, { headers }),
-      fetch(`${API}/api/results/my`, { headers })
+      poAuthResponse(),
+      poReadWithTimeout(`${API}/api/quizzes`, { headers,cache:"no-store" }),
+      poReadWithTimeout(`${API}/api/results/my`, { headers,cache:"no-store" })
     ]);
 
     if(meRes.status === 401){
@@ -6470,7 +6481,8 @@ async function loadPage(){
       return;
     }
 
-    const me = await meRes.json().catch(() => ({}));
+    if(!meRes.ok || !quizzesRes.ok || !resultsRes.ok) throw new Error("Assessment service unavailable");
+    const me = await meRes.json();
 
     /*
      * Do not show an empty quiz page to a learner whose Google profile
@@ -6490,7 +6502,7 @@ async function loadPage(){
 
     if(quizIds.length){
       try{
-        const ratingsRes = await fetch(
+        const ratingsRes = await poReadWithTimeout(
           `${API}/api/quizzes/ratings/summary?ids=${encodeURIComponent(quizIds.join(","))}`,
           { headers }
         );
@@ -6503,17 +6515,14 @@ async function loadPage(){
     }
 
     hydrateFromPayload(me, rawQuizzes, results, true);
-    saveQuizCache(me, rawQuizzes, results);
+    // Do not store learner quiz and result data in a shared browser cache.
+    poAssessmentsLoaded=true;
 
   }catch(err){
     console.error("Quizzes panel:", err);
 
-    const cached = loadQuizCache();
-    if(cached){
-      hydrateFromPayload({ grade: cached.grade }, cached.quizzes, cached.results, true);
-    }else if(quizListEl){
-      quizListEl.innerHTML = `<div class="empty">Could not load quizzes.</div>`;
-    }
+    if(quizListEl) quizListEl.innerHTML = `<div class="empty">Could not load quizzes. Select Quizzes to try again.</div>`;
+    if(gradeChallengeListEl) gradeChallengeListEl.innerHTML = `<div class="empty">Could not load challenges. Select Grade Challenge to try again.</div>`;
   }finally{
     /*
      * If onboarding redirect has started, keep the quiz content hidden.
@@ -6524,7 +6533,14 @@ async function loadPage(){
   }
 }
 
-loadPage();
+let poAssessmentsLoaded=false;
+let poAssessmentRequest=null;
+try{localStorage.removeItem(QUIZ_CACHE_KEY);}catch(_){}
+window.poLoadAssessments=function(){
+  if(poAssessmentsLoaded) return Promise.resolve();
+  if(!poAssessmentRequest) poAssessmentRequest=loadPage().finally(()=>{poAssessmentRequest=null;});
+  return poAssessmentRequest;
+};
 
 </script>
 <script>
@@ -6809,7 +6825,7 @@ async function loadPortalResults(){
   renderPortalResultsLoading();
 
   try{
-    const res = await fetch(`${API}/api/results/my`, {
+    const res = await poReadWithTimeout(`${API}/api/results/my`, {
       headers:{Authorization:`Bearer ${token}`}
     });
 
@@ -6890,7 +6906,7 @@ async function loadPortalAnnouncements(){
     let announcements = [];
     let summaryCount = 0;
 
-    const res = await fetch(`${API}/api/announcements`, {
+    const res = await poReadWithTimeout(`${API}/api/announcements`, {
       headers:{ Authorization:`Bearer ${token}` }
     });
 
@@ -6924,7 +6940,7 @@ async function loadPortalAnnouncements(){
     */
     if(!announcements.length){
       try{
-        const summaryRes = await fetch(`${API}/api/announcements/profile-summary`, {
+        const summaryRes = await poReadWithTimeout(`${API}/api/announcements/profile-summary`, {
           headers:{ Authorization:`Bearer ${token}` }
         });
 
@@ -7098,22 +7114,7 @@ if(portalSupportSubmit){
   });
 }
 </script>
-<script>
-window.addEventListener("load", () => {
-  const current = (location.hash || "").replace("#","").trim();
 
-  if(current === "results" && typeof window.loadPortalResults === "function"){
-    window.loadPortalResults();
-  }
-
-  if(current === "announcements"){
-    const box = document.getElementById("portalAnnouncementsList");
-    if(box && typeof window.loadPortalAnnouncements === "function"){
-      window.loadPortalAnnouncements();
-    }
-  }
-});
-</script>
 <script>
 const portalResultsSearch = document.getElementById("portalResultsSearch");
 const portalResultsTopicFilter = document.getElementById("portalResultsTopicFilter");
@@ -7316,14 +7317,17 @@ if(portalResultsListEl){
     // through its button and the existing resume dialog, not a blue block.
 
     if(activeButton){
-      activeButton.textContent = "Active Quiz";
+      if(activeButton.textContent !== "Active Quiz") activeButton.textContent = "Active Quiz";
       activeButton.title = "Return to active quiz";
       activeButton.classList.add("active-quiz-compact");
     }
   }
 
+  let activeRefreshPending=false;
   function scheduleActiveQuizRefresh(){
-    requestAnimationFrame(() => refreshActiveQuizCard());
+    if(activeRefreshPending) return;
+    activeRefreshPending=true;
+    requestAnimationFrame(()=>{activeRefreshPending=false;refreshActiveQuizCard();});
   }
 
   function getCode(quizId){
