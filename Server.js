@@ -6,6 +6,10 @@
 
 
 
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -4665,6 +4669,7 @@ app.post("/api/profile/me/deletion-code", authRequired, deletionLimiter, async (
 app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) => {
   const code = req.body?.code;
   if (typeof code !== "string" || !/^\d{6}$/.test(code) || req.body?.confirm !== true) return res.status(400).json({ message: "Enter the six-digit code and confirm deletion." });
+  let stage = "verify-account";
   let session;
   let photo = "";
   try {
@@ -4677,24 +4682,32 @@ app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) =>
       if (user.accountDeletionCodeHash) await User.updateOne(filter, { $inc: { accountDeletionAttempts: 1 } });
       return res.status(400).json({ message: "Invalid or expired code. Request a new code if needed." });
     }
+    stage = "start-transaction";
     session = await mongoose.startSession();
     await session.withTransaction(async () => {
+      stage = "verify-transaction";
       const current = await User.findOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }).session(session);
       if (!current) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
       if (await deletionNeedsReview(current, session)) throw Object.assign(new Error("Contact support before deleting this account."), { publicStatus: 409 });
+      stage = "delete-user";
       const removed = await User.deleteOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }, { session });
       if (removed.deletedCount !== 1) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
+      stage = "delete-results";
       await Result.deleteMany({ userId: current._id }, { session });
+      stage = "delete-ratings";
       await QuizRating.deleteMany({ learnerId: current._id }, { session });
+      stage = "remove-announcement-responses";
       await Announcement.updateMany({ "responses.student": current._id }, { $pull: { responses: { student: current._id } } }, { session });
       photo = current.profilePhoto || "";
       const name = current.firstName || "Learner";
       const reference = current.learnerNumber || current.studentNumber || String(current._id);
       const date = formatEmailDate(new Date());
-      await AccountDeletionNotice.create([
+      stage = "queue-confirmation-emails";
+      await AccountDeletionNotice.insertMany([
         { recipient: current.email, subject: "Your Practice Online account has been deleted", body: `Hi ${name},\n\nYour Practice Online account has been successfully deleted. You no longer have access to your account or saved results. Thank you for being part of Practice Online. If you did not request this, contact ${SUPPORT_NOTIFICATION_EMAIL}.\n\nKind regards,\nPractice Online Team` },
         { recipient: SUPPORT_NOTIFICATION_EMAIL, subject: `Account deletion notification - ${reference}`, body: `An account has been deleted.\nName: ${current.fullName || name}\nEmail: ${current.email}\nUsername: ${current.username}\nLearner reference: ${reference}\nAccount type: ${current.accountType}\nGrade: ${current.grade || "Not applicable"}\nRegistered: ${formatEmailDate(current.createdAt)}\nDeleted: ${date} (South Africa)` }
-      ], { session });
+      ], { session, ordered: true });
+      stage = "commit-transaction";
     });
     if (photo.startsWith("/uploads/profile/")) {
       const filename = path.basename(photo);
@@ -4704,7 +4717,7 @@ app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) =>
     return res.json({ message: "Your account has been deleted. Confirmation emails have been queued.", deleted: true });
   } catch (error) {
     if (error.publicStatus) return res.status(error.publicStatus).json({ message: error.message });
-    console.error("Account deletion failed", error.message);
+    console.error("Account deletion failed", { stage, name: error.name, code: error.code, message: error.message });
     return res.status(500).json({ message: "Could not complete account deletion. Please contact support." });
   } finally { if (session) await session.endSession(); }
 });
