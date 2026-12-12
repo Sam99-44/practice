@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -835,15 +827,222 @@ footer{display:none !important;}
 #startPractice:hover:not(:disabled){background:#3c50c2!important;box-shadow:0 2px 6px rgba(60,80,194,.16)!important}
 #startPractice .start-arrow{color:#4e63da!important}
 @media(prefers-reduced-motion:reduce){#selection.selectors .level-choice,#selection.selectors .count-choice{transition:none!important}}
+
+/* Desktop workspace spacing: balanced gutters between sidebar and content edges. */
+@media (min-width:900px){
+  .shell main{
+    width:100%!important;
+    max-width:1520px!important;
+    margin-inline:auto!important;
+    padding-left:clamp(56px,5vw,88px)!important;
+    padding-right:clamp(48px,4.2vw,76px)!important;
+  }
+  #selection.selectors,#practice,#sessionResults{width:100%;max-width:none;min-width:0}
+}
+
+#practice .practice-prose{font:15px/1.65 "Times New Roman",Times,serif!important;color:#111;margin:0 0 4px;white-space:normal}
+#practice .practice-claim{margin-top:14px}
+#practice .practice-expression{font-size:15px;line-height:1.55;margin:0 0 6px}
+#practice .practice-expression mjx-container{font-size:1em!important}
+#practice #tries{display:none!important}
+
+:root{--practice-soft-blue:#d8e2ff;--practice-blue:#526fd0;--practice-blue-dark:#4059b8;--practice-blue-line:#a6b8ed}
+#selection.selectors .level-choice,#selection.selectors .count-choice{background:#f4f6ff!important;border:1px solid var(--practice-blue-line)!important;color:var(--practice-blue-dark)!important}
+#selection.selectors .level-choice .level-choice-title{color:inherit!important}
+#selection.selectors .level-choice.is-active,#selection.selectors .count-choice.is-active{background:var(--practice-blue)!important;border-color:var(--practice-blue)!important;color:#fff!important}
+#selection.selectors .level-choice.is-active .level-choice-title{color:#fff!important}
+#selection.selectors .level-choice:hover:not(:disabled):not(.is-active),#selection.selectors .count-choice:hover:not(:disabled):not(.is-active){background:var(--practice-soft-blue)!important;border-color:var(--practice-blue)!important}
+#selection.selectors .level-choice:focus-visible,#selection.selectors .count-choice:focus-visible,#startPractice:focus-visible{outline:2px solid var(--practice-blue)!important;outline-offset:3px!important}
+#startPractice{background:var(--practice-blue)!important;color:#fff!important}
+#startPractice:hover:not(:disabled){background:var(--practice-blue-dark)!important}
+#startPractice .start-arrow{color:var(--practice-blue-dark)!important}
+#practice #typedCheck,#practice #submit{background:var(--practice-blue)!important;border-color:var(--practice-blue)!important;color:#fff!important}
+#practice #typedCheck:hover:not(:disabled),#practice #submit:hover:not(:disabled){background:var(--practice-blue-dark)!important;border-color:var(--practice-blue-dark)!important}
+#resultsRetry,#retryPractice{background:var(--practice-blue)!important;border-color:var(--practice-blue)!important;color:#fff!important}
+#resultsRetry:hover:not(:disabled),#retryPractice:hover:not(:disabled){background:var(--practice-blue-dark)!important;border-color:var(--practice-blue-dark)!important}
+#resultsRetry:focus-visible,#retryPractice:focus-visible{outline:2px solid var(--practice-blue-dark)!important;outline-offset:3px!important}
+
+/* Assessment results: compact, consistent presentation */
+#selection[hidden],#practiceToolbar[hidden]{display:none!important}
+#sessionResults[hidden]{display:none!important}
+#sessionResults:not([hidden]){padding-top:8px!important}
+#resultsCard>h2{margin:0 0 12px!important;font-size:20px!important;line-height:1.35!important}
+#resultsCard>.results-description{margin-bottom:22px!important;max-width:68ch}
+#resultsTable{table-layout:fixed!important}
+#resultsTable th,#resultsTable td{padding-inline:12px!important}
+#resultsTable th:first-child,#resultsTable td:first-child{padding-left:14px!important}
+#resultsTable tfoot tr:first-child td{border-top:2px solid #cbd5e1!important}
+#resultsTable tfoot td{background:#f4f6fa!important;height:34px!important}
+#resultsTable tfoot tr:nth-child(-n+2) td:last-child{font-weight:700!important;color:#202f55!important}
+#resultsTable tfoot tr:nth-child(2) td:last-child{font-size:12px!important}
+#resultsTable tfoot td,#resultsTable tfoot td:last-child,#resultsTable tfoot #resultsPercent,#resultsTable tfoot #resultsTotalMarks,#resultsTable tfoot #resultsStatus{font-size:12px!important;line-height:1.3!important;font-weight:700!important}
+#resultsCard .results-extras{margin-top:19px!important;align-items:center!important;gap:14px!important}
+#resultsCard #resultActions{margin-left:auto!important;justify-content:flex-end!important}
+#resultsRetry{min-height:35px;border-radius:5px!important;white-space:nowrap}
+@media(max-width:600px){
+ #sessionResults:not([hidden]){padding-top:4px!important}
+ #resultsCard>h2{font-size:18px!important}
+ #resultsTable th,#resultsTable td{padding-inline:5px!important}
+ #resultsTable th:first-child,#resultsTable td:first-child{padding-left:8px!important}
+ #resultsCard .results-extras{gap:12px!important}
+ #resultsCard #resultActions{margin-left:auto!important}
+}
+
+/* Header assets and structure match the learner portal source. */
+header.po-topbar{position:sticky;top:0;z-index:30;display:block;width:100%;height:78px;padding:0;background:#1b1648;color:#fff;font-family:Inter,Arial,Helvetica,sans-serif}
+.po-topbar-inner{width:100%;max-width:none;height:100%;margin:0 auto;padding:0 26px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.po-account-left{display:flex;align-items:center;gap:12px;min-width:0}
+.po-account-icon{display:block;width:40px;height:40px;object-fit:contain;filter:brightness(0) invert(1)}
+.po-account-meta{min-width:0;line-height:1.15;color:#fff}
+header.po-topbar .po-account-meta strong{display:block;font-family:Inter,Arial,sans-serif;font-size:16px;font-weight:700;color:#fff;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+header.po-topbar .po-account-meta #accountType{font-size:13px;font-weight:400;color:#e0e7ff;margin-top:3px;text-transform:capitalize}
+.po-topbar-right{display:flex;align-items:center;gap:16px}
+.po-alert-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#fff;text-decoration:none;min-width:46px;height:44px}
+.po-alert-link img{display:block;width:27px;height:27px;filter:brightness(0) invert(1)}
+header.po-topbar .po-alert-count{font-size:13px;color:#ffd6db;font-weight:700}
+.po-alert-count[hidden]{display:none!important}
+.po-menu-toggle{height:44px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 4px;border:none;background:transparent;color:#fff;font:700 14px Inter,Arial,sans-serif;cursor:pointer}
+.po-menu-toggle img{width:28px;height:28px;display:block;filter:brightness(0) invert(1)}
+.po-menu-toggle:hover,.po-alert-link:hover{opacity:.85}
+.po-menu-toggle:focus-visible,.po-alert-link:focus-visible{outline:2px solid #b8cafa;outline-offset:3px}
+@media(max-width:640px){.po-topbar-inner{padding:0 14px}.po-account-icon{width:34px;height:34px}.po-account-left{gap:9px}.po-topbar-right{gap:8px}.po-alert-link{min-width:34px}.po-alert-link img{width:23px;height:23px}.po-menu-toggle img{width:25px;height:25px}.po-menu-toggle span{display:none}header.po-topbar .po-account-meta strong{max-width:130px;font-size:14px}}
+
+/* Learner portal desktop alignment: same header width and balanced practice workspace. */
+@media (min-width:901px){
+  header.po-topbar .po-topbar-inner{
+    width:100%;max-width:1150px;margin:0 auto;padding:0 18px;
+  }
+  .shell main{
+    width:100%!important;
+    max-width:950px!important;
+    margin:0 auto!important;
+    padding:22px 22px 36px!important;
+    min-width:0;
+  }
+  #selection.selectors,#practice,#sessionResults{
+    width:100%;max-width:100%;min-width:0;
+  }
+}
+@media (min-width:801px) and (max-width:900px){
+  .shell main{width:100%;max-width:100%;padding:22px 28px 32px}
+}
+@media (max-width:800px){
+  .shell main{width:100%;max-width:100%;margin:0;padding:20px 18px 28px}
+}
+</style>
+
+<style id="po-dynamic-footer-and-scroll">
+/* Share the learner portal's header, fixed navigation, and independently scrolling workspace. */
+@media (min-width:801px){
+ html,body{height:100%;overflow:hidden!important}
+ header.po-topbar{position:relative!important;top:auto!important;flex:0 0 78px}
+ .shell{height:calc(100vh - 78px)!important;height:calc(100dvh - 78px)!important;min-height:0!important;overflow:hidden!important;grid-template-rows:minmax(0,1fr)!important}
+ .shell .sidebar{height:100%!important;max-height:100%!important;position:relative!important;top:auto!important;overflow-y:auto!important;overscroll-behavior:contain}
+ .shell .po-dynamic-content{height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+}
+.po-dynamic-content{display:flex;flex-direction:column;min-width:0;min-height:100%;background:#fff}
+.po-dynamic-content>main{flex:0 0 auto;min-height:0}
+/* Pin footer to bottom on short screens; after quiz content on long screens. */
+.po-dynamic-content>.po-site-footer{
+ display:block!important;flex:0 0 auto;width:100%!important;margin:auto 0 0!important;
+ padding:0!important;border:0!important;background:#ededee;color:#364052;
+ font:11px/1.35 Inter,Arial,Helvetica,sans-serif;box-sizing:border-box;
+}
+.po-site-footer,.po-site-footer *{box-sizing:border-box}
+.po-site-footer .po-footer-inner{display:grid;grid-template-columns:1fr 1.2fr .8fr .8fr;max-width:1100px;width:100%;margin:auto;padding:16px 26px 17px;gap:20px;align-items:start}
+.po-site-footer .po-footer-column{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;margin:0;padding:0}
+.po-site-footer .po-footer-column h2{margin:0 0 4px!important;padding:0!important;font:700 11px/1.25 Inter,Arial,sans-serif;color:#252b37}
+.po-site-footer .po-footer-column p{margin:0!important;font:400 10px/1.35 Inter,Arial,sans-serif;color:#667085}
+.po-site-footer .po-footer-column a{display:inline-flex;margin:0!important;padding:0!important;color:#505967;text-decoration:none;font:400 10px/1.35 Inter,Arial,sans-serif;overflow-wrap:anywhere;align-items:center;gap:6px}
+.po-site-footer .po-footer-column a:hover{text-decoration:underline;color:#4059b8}
+.po-site-footer .po-footer-column a:focus-visible{outline:2px solid #526fd0;outline-offset:3px}
+.po-site-footer .po-footer-socials{display:flex;align-items:center;gap:10px;margin-top:7px}
+.po-site-footer .po-footer-social-link img{display:block;width:23px;height:23px;object-fit:contain}
+.po-site-footer .po-footer-contact-link img{display:block;width:17px;height:17px;object-fit:contain;flex:none}
+@media(max-width:800px){
+ .shell .po-dynamic-content{min-width:0;min-height:calc(100dvh - 78px)}
+ .po-site-footer .po-footer-inner{padding:18px;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px}
+}
+@media(max-width:420px){.po-site-footer .po-footer-inner{grid-template-columns:1fr;gap:15px}}
+</style>
+<style id="po-centred-loading-ring">
+html body > #loadingState:not([hidden]){position:fixed!important;inset:0!important;display:grid!important;place-items:center!important;width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:transparent;z-index:2000;pointer-events:none;}
+html body > #loadingState[hidden]{display:none!important;}
+#loadingState .po-loading-ring{position:fixed!important;left:50vw!important;top:50vh!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;display:block!important;box-sizing:border-box;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;max-width:36px!important;max-height:36px!important;margin:0!important;padding:0!important;}
+#loadingState .po-loading-ring span{position:absolute;left:50%;top:50%;width:4px;height:4px;margin-left:-2px;margin-top:-2px;border-radius:50%;background:#dfe5ec;opacity:.72;transform:rotate(calc(var(--loader-index) * 15deg)) translateY(-16px);transform-origin:center;animation:poMatchingCircularPulse 1.45s linear infinite;animation-delay:calc(var(--loader-index) * -0.06s);}
+@keyframes poMatchingCircularPulse{
+  0%,100%{background:#dfe5ec;opacity:.72;}
+  12%{background:#2563eb;opacity:1;}
+  24%{background:#1b1648;opacity:1;}
+  42%,80%{background:#cbd5e1;opacity:.65;}
+}
+@media(prefers-reduced-motion:reduce){#loadingState .po-loading-ring span{animation:none;}}
+</style>
+<style id="po-dynamic-matching-navigation">
+.sidebar{background:#f1f3f5!important;border-right:1px solid #e0e5eb!important;font-family:Inter,Arial,sans-serif;}
+.sidebar .nav-row{min-height:48px!important;border-radius:6px!important;align-items:center!important;}
+.sidebar .nav-row:hover{background:#e7edf5!important;}.sidebar .nav-row.selected{background:#dce7f5!important;}
+.sidebar .nav-row>.nav-heading{display:flex!important;align-items:center!important;gap:12px!important;font:550 13px/1.4 Inter,Arial,sans-serif!important;color:#111827!important;min-height:48px!important;padding:12px 10px!important;transform:none!important;}
+.sidebar .po-sidebar-icon{display:block!important;width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;stroke-width:1.35!important;color:#1b1648;margin:0!important;pointer-events:none;}
+.sidebar img.po-custom-icon{filter:brightness(0) saturate(100%) invert(9%) sepia(32%) saturate(2500%) hue-rotate(230deg);}
+.sidebar img.po-tag-left{transform:scaleX(-1)!important;}
+.sidebar .nav-heading>span{min-width:0;}.sidebar .po-direct-triangle{width:20px;height:18px;flex:0 0 20px;margin-left:auto;}
+.sidebar .nav-children .nav-child{padding:10px 10px 10px 41px;font:400 12px/1.5 Inter,Arial,sans-serif;}.sidebar .nav-child[aria-current=page]{font-weight:600;}
+.sidebar .nav-children .po-cancel-link{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 24px;min-height:42px;}.sidebar .po-cancel-link .po-sidebar-icon{width:17px!important;height:17px!important;flex-basis:17px!important;}.sidebar .po-cancel-link span{flex:1;min-width:0;}
+.sidebar #signOut:not([hidden]){display:flex!important;align-items:center;gap:12px;font:550 13px/1.4 Inter,Arial,sans-serif;padding:12px 10px;}.sidebar #signOut[hidden]{display:none!important;}
+.sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid #3563a6;outline-offset:-2px;}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style id="po-page-identity-v1">
+.po-page-heading{display:flex;align-items:center;gap:12px;margin:0 0 24px;padding:0;min-width:0;font-family:Arial,Helvetica,sans-serif;text-align:left;}
+.po-page-heading .po-page-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:6px;background:var(--page-accent);color:#fff;}
+.po-page-heading .po-page-symbol{display:block;width:24px!important;height:24px!important;flex:none!important;object-fit:contain;}
+.po-page-heading img.po-page-symbol{filter:brightness(0) invert(1)!important}.po-page-heading .po-page-tag{transform:scaleX(-1)}
+.po-page-heading h2{color:#111!important;font:600 17px/1.35 Arial,Helvetica,sans-serif!important;margin:0 0 3px!important;padding:0!important;border:0!important;text-transform:none!important;letter-spacing:normal!important;}
+.po-page-heading p{color:#596477!important;font:13px/1.5 Arial,Helvetica,sans-serif!important;margin:0!important;padding:0!important;}
+@media(max-width:600px){.po-page-heading{margin-bottom:20px;gap:10px}.po-page-heading .po-page-icon{width:36px;height:36px;flex-basis:36px}.po-page-heading h2{font-size:16px!important}}
+</style>
+<style id="po-full-width-page-banner">
+.po-page-heading{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-height:60px!important;background:var(--page-accent)!important;border:0!important;border-radius:8px!important;padding:12px 18px!important;margin:0 0 24px!important;display:flex!important;align-items:center!important;gap:12px!important;color:#fff!important;box-shadow:none!important;}
+.po-page-heading .po-page-icon{background:transparent!important;width:28px!important;height:28px!important;flex:0 0 28px!important;border:0!important;}
+.po-page-heading h2{color:#fff!important;font-size:16px!important;margin:0!important;font-weight:600!important;}
+.po-page-heading p{color:#fff!important;font-size:12px!important;margin:3px 0 0!important;}
+@media(max-width:600px){.po-page-heading{min-height:56px!important;padding:10px 12px!important;margin-bottom:18px!important;}}
+</style>
+
+<style id="po-sidebar-pricing-order">
+.sidebar nav > .nav-section:has(a[href="pricing.html"]){margin-top:20px!important;}
+</style>
+<style id="po-practice-guide">
+#selection .practice-guide{font:400 13px/1.6 "Inter",sans-serif!important;color:#111827!important;letter-spacing:normal!important;word-spacing:normal!important;margin:0 0 14px!important;padding:0!important;border:0!important;}
+#selection .practice-guide strong{font-weight:600!important;}
 </style>
 </head>
 <body>
-<header><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="1.5" aria-hidden="true"><circle cx="14" cy="10" r="6"/><path d="M3 29v-4a11 11 0 0 1 22 0v4M22 5a6 6 0 0 1 0 11m3 3a10 10 0 0 1 5 10"/></svg><div><strong id="accountName" style="color:white">Practice Online</strong><div id="accountType">Learner</div></div></div><button class="menu-toggle" type="button" id="menuToggle" aria-controls="sidebar" aria-expanded="true">Menu <span aria-hidden="true">☰</span></button></header>
-<div class="shell" id="shell"><aside class="sidebar" id="sidebar" aria-label="Learner navigation"><nav><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#profile"><span>Profile</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Profile" aria-controls="nav-profile" aria-expanded="false"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-profile" hidden><a class="nav-child" href="learning-content.html#profile">My Profile</a></div></div><div class="nav-section"><div class="nav-row selected"><a class="nav-heading" href="learning-content.html#quizzes"><span>Quizzes</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Quizzes" aria-controls="nav-quizzes" aria-expanded="true"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-quizzes"><a class="nav-child" href="learning-content.html?practice=all#quizzes">All Practice</a><a class="nav-child" href="learning-content.html?practice=foundation#quizzes">Foundation</a><a class="nav-child" href="learning-content.html?practice=advanced#quizzes">Advanced</a><a class="nav-child" href="learning-content.html?practice=exam_style#quizzes">Exam-Style Practice</a><a class="nav-child" href="#selection" aria-current="page">Dynamic Practice</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#grade-challenge"><span>Grade Challenge</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Grade Challenge" aria-controls="nav-grade-challenge" aria-expanded="false"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-grade-challenge" hidden><a class="nav-child" href="learning-content.html#grade-challenge">Available Challenges</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#results"><span>Results</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Results" aria-controls="nav-results" aria-expanded="false"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-results" hidden><a class="nav-child" href="learning-content.html#results">All Results</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#announcements"><span>Announcement</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Announcement" aria-controls="nav-announcements" aria-expanded="false"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-announcements" hidden><a class="nav-child" href="learning-content.html#announcements">All Announcements</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#support"><span>Support</span></a><button class="nav-disclosure" type="button" aria-label="Expand or collapse Support" aria-controls="nav-support" aria-expanded="false"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-support" hidden><a class="nav-child" href="learning-content.html#support">Get Support</a></div></div></nav><div class="nav-bottom"><a id="signInLink" href="login.html?next=dynamic-practice.html" hidden>Sign in</a><button type="button" id="signOut" hidden>Sign Out</button></div></aside><main>
+<header class="po-topbar" aria-label="Practice Online header">
+  <div class="po-topbar-inner">
+    <div class="po-account-left">
+      <img class="po-account-icon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" />
+      <div class="po-account-meta"><strong id="accountName">Practice Online</strong><div id="accountType">Learner</div></div>
+    </div>
+    <div class="po-topbar-right">
+      <a class="po-alert-link" href="learning-content.html#announcements" aria-label="Announcements" title="Announcements">
+        <img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773864086/announcement2_upwybn.svg" alt="" />
+        <span class="po-alert-count" id="navAnnouncementBadge" aria-label="Announcement count" hidden>0</span>
+      </a>
+      <button class="po-menu-toggle" type="button" id="menuToggle" aria-controls="sidebar" aria-expanded="true">
+        <span>Menu</span><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773952155/menu_q2xag6.svg" alt="" />
+      </button>
+    </div>
+  </div>
+</header>
+<div class="shell" id="shell"><aside aria-label="Learner navigation" class="sidebar" id="sidebar"><nav><div class="nav-section"><div class="nav-row"><a class="nav-heading po-direct-link" href="learning-content.html#home"><img alt="" aria-hidden="true" class="po-sidebar-icon po-custom-icon" decoding="async" height="19" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071308/home-4_asvl2u.svg" width="19"/><span>Home</span><svg aria-hidden="true" class="po-direct-triangle" focusable="false" height="18" viewbox="0 0 20 18" width="20"><path d="M4 2h2v15H4z" fill="#183b52"></path><path d="M6 2l13 7.5L6 17z" fill="#f4a680"></path></svg></a></div></div><div class="nav-section"><div class="nav-row selected"><a class="nav-heading" href="learning-content.html#quizzes"><svg aria-hidden="true" class="po-sidebar-icon po-light-outline" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" viewbox="0 0 24 24" width="19" xmlns="http://www.w3.org/2000/svg"><rect height="17" rx="1.5" width="14" x="6" y="3"></rect><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg><span>Quizzes</span></a><button aria-controls="nav-quizzes" aria-expanded="true" aria-label="Expand or collapse Quizzes" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-quizzes"><a class="nav-child" href="learning-content.html?practice=all#quizzes">All Practice</a><a class="nav-child" href="learning-content.html?practice=foundation#quizzes">Foundation</a><a class="nav-child" href="learning-content.html?practice=advanced#quizzes">Advanced</a><a class="nav-child" href="learning-content.html?practice=exam_style#quizzes">Exam-Style Practice</a><a aria-current="page" class="nav-child" href="#selection">Dynamic Practice</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#grade-challenge"><img alt="" aria-hidden="true" class="po-sidebar-icon po-custom-icon" decoding="async" height="19" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797079361/challenge_nqhvqc.svg" width="19"/><span>Grade Challenge</span></a><button aria-controls="nav-grade-challenge" aria-expanded="false" aria-label="Expand or collapse Grade Challenge" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-grade-challenge"><a class="nav-child" href="learning-content.html#grade-challenge">Available Challenges</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#results"><svg aria-hidden="true" class="po-sidebar-icon po-light-outline" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" viewbox="0 0 24 24" width="19" xmlns="http://www.w3.org/2000/svg"><rect height="17" rx="2" width="17" x="3.5" y="3.5"></rect><path d="M7 8h9M7 12h6M7 16h8"></path></svg><span>Results</span></a><button aria-controls="nav-results" aria-expanded="false" aria-label="Expand or collapse Results" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-results"><a class="nav-child" href="learning-content.html#results">All Results</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#announcements"><img alt="" aria-hidden="true" class="po-sidebar-icon po-custom-icon" decoding="async" height="19" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071146/announcement-megaphone_kdxlt7.svg" width="19"/><span>Announcement</span></a><button aria-controls="nav-announcements" aria-expanded="false" aria-label="Expand or collapse Announcement" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-announcements"><a class="nav-child" href="learning-content.html#announcements">All Announcements</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#support"><svg aria-hidden="true" class="po-sidebar-icon po-light-outline" fill="none" focusable="false" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" viewbox="0 0 24 24" width="19" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9"></circle><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.5-2 3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg><span>Support</span></a><button aria-controls="nav-support" aria-expanded="false" aria-label="Expand or collapse Support" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-support"><a class="nav-child" href="learning-content.html#support">Get Support</a></div></div>
+<div class="nav-section"><div class="nav-row"><a class="nav-heading" href="pricing.html"><img alt="" aria-hidden="true" class="po-sidebar-icon po-custom-icon po-tag-left" decoding="async" height="19" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" width="19"/><span>Pricing</span></a><button aria-controls="nav-pricing" aria-expanded="true" aria-label="Expand or collapse Pricing" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" id="nav-pricing"><a class="nav-child po-cancel-link" href="cancel-subscription.html"><svg aria-hidden="true" class="po-sidebar-icon" fill="none" focusable="false" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect height="14" rx="2" width="18" x="3" y="5"></rect><path d="M3 9h18M7 15h3M15 12l4 4m0-4-4 4"></path></svg><span>Cancel subscription</span><svg aria-hidden="true" class="po-direct-triangle" focusable="false" height="18" viewbox="0 0 20 18" width="20"><path d="M4 2h2v15H4z" fill="#183b52"></path><path d="M6 2l13 7.5L6 17z" fill="#f4a680"></path></svg></a></div></div></nav><div class="nav-bottom"><div class="nav-section po-account-position"><div class="nav-row"><a class="nav-heading" href="learning-content.html#profile"><img class="po-sidebar-icon po-account-avatar" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true" width="19" height="19"><span data-po-account-label>My account</span></a><button aria-controls="nav-profile" aria-expanded="false" aria-label="Expand or collapse Profile" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-profile"><a class="nav-child" href="learning-content.html#profile">My Profile</a></div></div><a hidden="" href="login.html?next=dynamic-practice.html" id="signInLink">Sign in</a><button hidden="" id="signOut" type="button"><svg aria-hidden="true" class="po-sidebar-icon" fill="none" focusable="false" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"></path></svg><span>Sign Out</span></button></div></aside><div class="po-dynamic-content"><main>
+<div class="po-page-heading" style="--page-accent:#3563A6"><span class="po-page-icon" aria-hidden="true"><svg aria-hidden="true" class="po-page-symbol" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><rect height="17" rx="1.5" width="14" x="6" y="3"></rect><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg></span><div><h2>Dynamic Practice</h2><p>Practise at your level with fresh questions.</p></div></div>
 <p class="muted" id="meta" hidden></p>
 <section class="panel selectors" id="selection">
 <input type="hidden" id="grade" value="">
-<div class="filter-head"><strong>Choose your practice</strong><span>Topics and subtopics are filtered for your grade.</span></div>
+<p class="practice-guide">Choose a topic, subtopic and practice level. Select the number of questions you want to try and click <strong>Start now</strong> to begin. Dynamic Practice gives you unlimited questions, so keep practising until you understand the topic.</p>
 <div class="filter-top-row">
 <label for="topic" class="filter-field">Topic<select id="topic"></select></label>
 <label for="skill" class="filter-field">Subtopic<select id="skill"></select></label>
@@ -866,14 +1065,14 @@ footer{display:none !important;}
 <div class="assessment-heading"><div><p><strong>Topic:</strong> <span id="assessmentTopic">Mathematics</span></p><p><strong>Questions:</strong> <span id="assessmentQuestions">5</span></p></div><p><strong>Total Marks:</strong> <span id="assessmentMarks">5</span></p></div>
 <div class="assessment-progress-head"><p id="number">Question</p><p id="assessmentQuestionMark">(1)</p></div><div class="assessment-progress"><div id="assessmentProgressFill"></div></div>
 <div class="assessment-question-body"><p id="instruction"></p><div id="question" class="question" aria-live="polite"></div>
-<div id="loadingState" class="loading-state" aria-live="polite" aria-busy="true" hidden><div class="loading-bubbles" aria-hidden="true"><span class="loading-bubble"></span><span class="loading-bubble"></span><span class="loading-bubble"></span></div><span class="sr-only">Loading</span></div>
+
 <div id="practiceError" hidden><p id="errorMessage">We couldn't load your practice questions. Please try again.</p><button type="button" id="retryPractice">Try Again</button></div>
 <form id="answerForm" hidden><div id="typedAnswerBlock"><label for="learner">Your answer</label><div id="typedAnswerRow"><input id="learner" type="text" inputmode="text" autocapitalize="off" enterkeyhint="done" placeholder="Enter answer" maxlength="160" autocomplete="off" spellcheck="false" disabled><button type="submit" id="typedCheck" disabled>Check answer</button><span id="typedAttempts">2 attempts remaining</span></div><div id="preview" class="answer-preview" aria-live="polite" aria-label="Answer preview" hidden><span class="answer-preview-title">Preview</span><span id="previewMath"></span></div></div>
 <div id="choiceAnswers" class="choice-answers" role="radiogroup" aria-label="Choose one answer" hidden></div>
 <label id="dropdownAnswerLabel" for="dropdownAnswer" hidden>Choose your answer<select id="dropdownAnswer"><option value="">Select</option></select></label>
 
 <div id="keyboard" class="keyboard" aria-label="Mathematical keyboard" hidden></div>
-<p class="muted" id="tries">Two valid attempts allowed.</p><p id="hintText" class="answer-preview" hidden></p>
+<p class="muted" id="tries" hidden>Two valid attempts allowed.</p><p id="hintText" class="answer-preview" hidden></p>
 <div class="actions"><button type="button" class="secondary" id="hint" hidden disabled aria-hidden="true" tabindex="-1">Hint</button><button id="submit" disabled>Check answer</button><button type="button" class="secondary" id="solutionButton" disabled>See solution</button></div><details id="answerGuide"><summary>How to enter your answer</summary><div class="answer-guide-body"><p>Numbers: <strong>-12</strong> or <strong>12.5</strong></p><p>Fractions: <strong>3/4</strong></p><p>Powers: use <strong>^</strong>, for example <strong>2^3</strong> for 2 cubed.</p><p>Multiplication: use <strong>*</strong>, for example <strong>3*4</strong>.</p><p>Use the answer format requested in the question.</p></div></details></form>
 <p id="status" class="status" role="status"></p><div id="comparison" class="answer-preview" hidden></div></div>
 <div class="assessment-bottom-nav"><button type="button" class="secondary" id="previousQuestion" disabled><span class="previous-arrow" aria-hidden="true"></span>Previous</button><button type="button" class="secondary" id="generate" disabled>Next</button></div></section>
@@ -884,7 +1083,7 @@ footer{display:none !important;}
     <p class="results-description">Your assessment has been marked. Review each question result below.</p>
     <div class="results-table-scroll">
       <table id="resultsTable" aria-label="Assessment results by question">
-        <colgroup><col style="width:66%"><col style="width:11%"><col style="width:11%"><col style="width:12%"></colgroup>
+        <colgroup><col style="width:52%"><col style="width:16%"><col style="width:16%"><col style="width:16%"></colgroup>
         <thead><tr><th scope="col">Question</th><th scope="col">Correct</th><th scope="col">Incorrect</th><th scope="col">Marks</th></tr></thead>
         <tbody id="resultsTableBody"></tbody>
         <tfoot>
@@ -898,13 +1097,41 @@ footer{display:none !important;}
       <span>Time taken: <strong id="resultTime">00:00:00</strong></span>
       <span hidden>Score: <strong id="resultPoints">0 / 10</strong></span>
       <span hidden>Percentage: <strong id="resultScore">0%</strong></span>
-      <div id="resultActions"><button type="button" id="resultsBack"><span class="results-back-arrow" aria-hidden="true"></span>Back to quizzes</button><button type="button" id="resultsRetry"><span class="results-retry-icon" aria-hidden="true"></span>Retry quiz</button></div>
+      <div id="resultActions"><button type="button" id="resultsRetry"><span class="results-retry-icon" aria-hidden="true"></span>Retry quiz</button></div>
     </div>
   </div>
 </section>
 <section id="resultReviewPanel" hidden><h3 id="reviewTitle">Question review</h3><p id="reviewQuestion"></p><div id="reviewSteps"></div></section>
 
-</main></div>
+</main>
+<footer aria-label="Practice Online footer" class="po-site-footer">
+<div class="po-footer-inner">
+  <div class="po-footer-column po-footer-brand">
+    <h2>Practice Online</h2>
+    <p>Learn with understanding</p>
+    <div class="po-footer-socials" aria-label="Social media">
+      <a class="po-footer-social-link" href="https://www.facebook.com/profile.php?id=61592768349908" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797005394/facebook_de45fi.svg" alt="" width="23" height="23" loading="lazy"></a>
+      <a class="po-footer-social-link" href="https://www.tiktok.com/@practiceonline.co.za" target="_blank" rel="noopener noreferrer" aria-label="TikTok"><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797005318/tiktok-logo-logo_p5dy9o.svg" alt="" width="23" height="23" loading="lazy"></a>
+    </div>
+  </div>
+  <div class="po-footer-column po-footer-contact">
+    <h2>Contact Us</h2>
+    <a class="po-footer-contact-link" href="tel:+27726865105"><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1782260366/phone-call_tnkdf4.svg" alt="" width="18" height="18" loading="lazy"><span>072 686 5105</span></a>
+    <a class="po-footer-contact-link" href="mailto:contactsupport@practiceonline.info"><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1782260404/email-1_itbnye.svg" alt="" width="18" height="18" loading="lazy"><span>contactsupport@practiceonline.info</span></a>
+  </div>
+  <nav aria-label="Explore Practice Online" class="po-footer-column">
+    <h2>Explore</h2>
+    <a href="learning-content.html">Learner portal</a>
+    <a href="pricing.html">Pricing</a>
+  </nav>
+  <nav aria-label="Policies and information" class="po-footer-column">
+    <h2>Information</h2>
+    <a href="https://drive.google.com/file/d/1PWt4nGXzHpWjmi0vu7pGy5w4y1uOT3Zq/view" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+    <a href="https://drive.google.com/file/d/1nz0GX83uezzD9zfUx3kSQ5zKr9gqg5nz/view" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
+  </nav>
+</div>
+</footer>
+</div></div>
 <script>
 const $=id=>document.getElementById(id);
 // The website is hosted separately from the API (including during local testing).
@@ -944,6 +1171,65 @@ function startPracticeClock(){
 let previewTimer, mathQueue=Promise.resolve();
 function render(node){const job=mathQueue.catch(()=>{}).then(async()=>{if(!window.MathJax?.startup?.promise)throw new Error('MathJax could not load. Check your internet connection.');await MathJax.startup.promise;await MathJax.typesetPromise([node]);});mathQueue=job;return job;}
 function clearMath(node){if(window.MathJax?.typesetClear)MathJax.typesetClear([node]);node.replaceChildren();}
+function renderQuestionContent(node, raw){
+  clearMath(node);
+  const text=String(raw||'').trim();
+  const add=(value,kind)=>{
+    const part=document.createElement('div');
+    part.className=kind==='math'?'practice-expression':'practice-prose';
+    part.textContent=value;
+    node.appendChild(part);
+  };
+  const plainLines=tex=>{
+    const pieces=[...tex.matchAll(/\\text\{([^{}]*)\}/g)].map(m=>m[1]);
+    return pieces.length?pieces.join(' ').replace(/\s+/g,' ').trim():null;
+  };
+  const stripArray=tex=>tex.replace(/^\\begin\{array\}\{l\}/,'').replace(/\\end\{array\}$/,'');
+  const arrayText=tex=>{
+    if(!/^\\begin\{array\}\{l\}/.test(tex))return false;
+    const inner=stripArray(tex);
+    return /^(?:\\text\{[^{}]*\})(?:\\\\(?:\[\d+pt\])?\\text\{[^{}]*\})*$/.test(inner);
+  };
+  const addStory=tex=>{
+    const inner=stripArray(tex);
+    for(const line of inner.split(/\\\\(?:\[\d+pt\])?/)){
+      const words=plainLines(line);
+      if(words)add(words,'prose');
+    }
+  };
+  if(text.startsWith('\\begin{gathered}')&&text.endsWith('\\end{gathered}')){
+    const inner=text.slice('\\begin{gathered}'.length,-'\\end{gathered}'.length);
+    const chunks=inner.split(/\\\\\[\d+pt\]/);
+    if(chunks.length===2&&/\\text\{A learner/.test(chunks[1])){
+      if(arrayText(chunks[0]))addStory(chunks[0]);
+      else add('\\('+chunks[0]+'\\)','math');
+      const claim=chunks[1].replace(/\\quad\s*/g,'').trim();
+      const match=claim.match(/^\\text\{([^{}]*)\}([\s\S]*?)\\text\{([^{}]*)\}$/);
+      if(match){
+        const line=document.createElement('div');line.className='practice-prose practice-claim';
+        line.append(document.createTextNode(match[1]));
+        const middle=match[2].trim();
+        if(middle){
+          if(/[a-zA-Z\\^_=]/.test(middle)){
+            const span=document.createElement('span');span.textContent='\\('+middle+'\\)';line.append(span);
+          }else line.append(document.createTextNode(middle));
+        }
+        line.append(document.createTextNode(match[3]));node.append(line);
+      }else{
+        const words=plainLines(claim);
+        if(words)add(words,'prose');else add('\\('+claim+'\\)','math');
+      }
+      return render(node);
+    }
+  }
+  if(arrayText(text)){
+    addStory(text);
+    return Promise.resolve();
+  }
+  add(text.startsWith('\\(')||text.startsWith('\\[')?text:'\\('+text+'\\)','math');
+  return render(node);
+}
+
 function showLoader(active){
   $('loadingState').hidden=!active;
   $('question').hidden=active;
@@ -1057,6 +1343,7 @@ function showResults(){
   stopPracticeClock();sessionActive=false;sessionFinished=true;pending=null;
   $('practice').hidden=true;$('solution').hidden=true;
   $('setupActions').hidden=true;$('resultReviewPanel').hidden=true;
+  $('selection').hidden=true;$('practiceToolbar').hidden=true;
   $('reviewPrev').hidden=true;$('reviewNext').hidden=true;
   $('sessionResults').hidden=false;
   const earned=sessionRecords.reduce((total,rec)=>total+(rec.marks||0),0);
@@ -1076,7 +1363,7 @@ function showResults(){
     const rec=sessionRecords.find(x=>x.index===i+1);
     const passed=rec?.outcome==='correct';
     const tr=document.createElement('tr');
-    const name=document.createElement('td');name.textContent=`1.${i+1}`;
+    const name=document.createElement('td');name.textContent=String(i+1);
     const good=document.createElement('td');good.className=passed?'status-correct':'';
     const bad=document.createElement('td');bad.className=passed?'':'status-incorrect';
     const statusIcon=(type)=>{
@@ -1119,6 +1406,7 @@ function showSetup(){
   sessionActive=false;sessionFinished=false;number=0;pending=null;current=null;result=null;
   sessionRecords=[];questionRecorded=false;questionViews=[];viewIndex=-1;viewingHistory=false;stopPracticeClock();
   $('practiceToolbar').hidden=true;$('resultReviewPanel').hidden=true;
+  $('selection').hidden=false;
   $('practice').hidden=true;$('solution').hidden=true;$('sessionResults').hidden=true;
   $('setupActions').hidden=false;
   $('startPractice').querySelector('.start-label').textContent='Start now';
@@ -1144,6 +1432,7 @@ function startPractice(){
   if(![5,10,15,20].includes(targetCount))targetCount=5;
   sessionRecords=[];number=0;questionRecorded=false;pending=null;questionViews=[];viewIndex=-1;viewingHistory=false;
   sessionActive=true;sessionFinished=false;
+  $('selection').hidden=false;
   $('setupActions').hidden=true;$('sessionResults').hidden=true;$('practice').hidden=false;
   $('assessmentTopic').textContent=$('topic').value;
   $('assessmentQuestions').textContent=String(targetCount);
@@ -1273,11 +1562,11 @@ async function generate(){if(!ready||busy||pending||!sessionActive)return;questi
       : data.answer_kind==='fraction'
         ? ['x','²','(',')','×'].includes(key.textContent)
         : true;
-  }$('instruction').textContent=data.instruction;$('question').textContent=data.question_mathjax;await render($('instruction'));await render($('question'));const diagrams=[];if(data.topic==='Functions and Relationships'&&typeof data.question==='string'){const clean=data.question.replace(/\[\[PO_DIAGRAM:([A-Za-z0-9_-]+)\]\]/g,(_,token)=>{try{const bin=atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-token.length%4)%4));const svg=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));if(svg.startsWith('<svg ')&&svg.length<35000)diagrams.push(svg);}catch(e){console.warn('Invalid question diagram',e);}return '';}).trim();if(diagrams.length){data.question=clean||'\\,';data.question_mathjax='\\('+data.question+'\\)';clearMath($('question'));$('question').textContent=data.question_mathjax;await render($('question'));}}for(const svg of diagrams){const graphic=document.createElement('img');graphic.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);graphic.alt='Auto-generated mathematics diagram';graphic.style.cssText='display:block;width:100%;max-width:'+(svg.includes('Table of input')?'390px':'450px')+';height:auto;margin:6px 0 12px';$('question').prepend(graphic);}renderAnswerOptions(data);if($('topic').value==='Factorisation' && requestedQuestionType()==='mcq' && !isMultipleChoice(data))throw new Error('The Python service did not return an MCQ. Deploy the updated main.py and factorisation.py.');current=data;if(data.question_type==='true_false')setAttempts('One valid attempt allowed.');viewIndex=number;viewingHistory=false;questionViews[viewIndex]={data};$('assessmentQuestionMark').textContent='('+(Number(data.points)>0?Number(data.points):2)+')';$('assessmentMarks').textContent=String(sessionRecords.reduce((sum,rec)=>sum+(rec.possible??2),0)+(Number(data.points)>0?Number(data.points):2)+(targetCount-number-1)*2);$('number').textContent='Question '+(++number)+' of '+targetCount;$('assessmentProgressFill').style.width=(number/targetCount*100)+'%';showPracticeQuestion();status('');}catch(e){status(e.message,true);showPracticeError(practiceFailureMessage(e));}finally{if(!current)showLoader(false);lock(false);if(current&&!isMultipleChoice(current))$('learner').focus();}}
+  }$('instruction').textContent=data.instruction;await render($('instruction'));await renderQuestionContent($('question'),data.question);const diagrams=[];if(data.topic==='Functions and Relationships'&&typeof data.question==='string'){const clean=data.question.replace(/\[\[PO_DIAGRAM:([A-Za-z0-9_-]+)\]\]/g,(_,token)=>{try{const bin=atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-token.length%4)%4));const svg=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));if(svg.startsWith('<svg ')&&svg.length<35000)diagrams.push(svg);}catch(e){console.warn('Invalid question diagram',e);}return '';}).trim();if(diagrams.length){data.question=clean||'\\,';data.question_mathjax='\\('+data.question+'\\)';clearMath($('question'));$('question').textContent=data.question_mathjax;await render($('question'));}}for(const svg of diagrams){const graphic=document.createElement('img');graphic.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);graphic.alt='Auto-generated mathematics diagram';graphic.style.cssText='display:block;width:100%;max-width:'+(svg.includes('Table of input')?'390px':'450px')+';height:auto;margin:6px 0 12px';$('question').prepend(graphic);}renderAnswerOptions(data);if($('topic').value==='Factorisation' && requestedQuestionType()==='mcq' && !isMultipleChoice(data))throw new Error('The Python service did not return an MCQ. Deploy the updated main.py and factorisation.py.');current=data;if(data.question_type==='true_false')setAttempts('One valid attempt allowed.');viewIndex=number;viewingHistory=false;questionViews[viewIndex]={data};$('assessmentQuestionMark').textContent='('+(Number(data.points)>0?Number(data.points):2)+')';$('assessmentMarks').textContent=String(sessionRecords.reduce((sum,rec)=>sum+(rec.possible??2),0)+(Number(data.points)>0?Number(data.points):2)+(targetCount-number-1)*2);$('number').textContent='Question '+(++number)+' of '+targetCount;$('assessmentProgressFill').style.width=(number/targetCount*100)+'%';showPracticeQuestion();status('');}catch(e){status(e.message,true);showPracticeError(practiceFailureMessage(e));}finally{if(!current)showLoader(false);lock(false);if(current&&!isMultipleChoice(current))$('learner').focus();}}
 async function submit(e){e.preventDefault();if(busy||!current||result||viewingHistory)return;const answer=pending?.answer??selectedAnswer();if(!answer){status('Enter your answer first.',true);return;}pending=pending??{question_id:current.question_id,answer,request_id:crypto.randomUUID()};lock(true);status('Checking your answer…');try{const data=await request('/api/dynamic-practice/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pending)});pending=null;tries=data.tries;setAttempts(data.complete?'Question complete.':`${data.remaining} valid attempt(s) remaining.`);status(data.status==='correct'?nextSuccessMessage():data.status==='invalid'?(data.message||'Please enter a valid answer.'):data.complete?'Incorrect answer. Review the solution.':'Not quite. Try again.',data.status!=='correct',data.status==='correct');if(data.status==='correct'){if(current?.question_type==='dropdown')$('dropdownAnswer').classList.add('answer-correct');else if(!isMultipleChoice(current))$('learner').classList.add('answer-correct');}if(!data.complete){$('submit').textContent=data.status==='invalid'&&!tries?'Check answer':'Try again';$('typedCheck').textContent=data.status==='invalid'&&!tries?'Check answer':'Try again';return;}result=data;clearTimeout(previewTimer);$('preview').hidden=true;$('answerGuide').open=false;$('answerGuide').hidden=true;recordQuestion(data.status==='correct'?'correct':'incorrect');$('generate').textContent=number>=targetCount?'View results':'Next';$('comparison').hidden=false;await mathQueue.catch(()=>{});clearMath($('comparison'));$('comparison').textContent=data.status==='correct'?'':'Correct answer: '+data.answer_mathjax;$('comparison').hidden=data.status==='correct';await render($('comparison'));}catch(e){status(e.message,true);if(e.status===404||e.status===409){current=null;pending=null;}else if([400,401,403,422].includes(e.status)){pending=null;}else if(pending){$('submit').textContent='Retry submission';$('typedCheck').textContent='Retry submission';}}finally{lock(false);if(current&&!result&&!pending&&!isMultipleChoice(current))$('learner').focus();}}
 async function hint(){if(busy||!current||result||pending||viewingHistory)return;lock(true);try{const data=await request('/api/dynamic-practice/hint/'+encodeURIComponent(current.question_id));$('hintText').textContent=data.hint;$('hintText').hidden=false;}catch(e){status(e.message,true);}finally{lock(false);}}
 async function toggleSolution(){if(!result||busy||viewingHistory)return;if(!$('solution').hidden){$('solution').hidden=true;$('solutionButton').textContent='See solution';return;}lock(true);try{await mathQueue.catch(()=>{});clearMath($('steps'));for(const section of result.solution){const heading=document.createElement('h3');heading.textContent=section.heading;$('steps').append(heading);for(const content of section.content){const line=document.createElement('div');line.className='solution-line';line.textContent=content;$('steps').append(line);}}$('solution').hidden=false;await render($('steps'));$('solutionButton').textContent='Hide solution';}catch(e){status(e.message,true);}finally{lock(false);}}
-$('retryPractice').addEventListener('click',()=>ready?generate():initialise());$('generate').addEventListener('click',nextStep);$('previousQuestion').addEventListener('click',previousStep);$('closeSolution').addEventListener('click',()=>{if(!$('solution').hidden){$('solution').hidden=true;$('solutionButton').textContent='See solution';}});$('startPractice').addEventListener('click',startPractice);$('resultsRetry').addEventListener('click',()=>{showSetup();startPractice();});$('resultsBack').addEventListener('click',()=>{location.href='learning-content.html#quizzes';});$('reviewPrev').addEventListener('click',()=>showReview(reviewIndex-1));$('reviewNext').addEventListener('click',()=>showReview(reviewIndex+1));$('hint').addEventListener('click',hint);$('solutionButton').addEventListener('click',toggleSolution);$('answerForm').addEventListener('submit',submit);function fillSkills(){ const byGrade=skills.by_grade?.[String($('grade').value)] || skills; $('skill').replaceChildren(...['Mixed Practice',...(byGrade[$('topic').value]||[])].map(t=>new Option(t,t))); }
+$('retryPractice').addEventListener('click',()=>ready?generate():initialise());$('generate').addEventListener('click',nextStep);$('previousQuestion').addEventListener('click',previousStep);$('closeSolution').addEventListener('click',()=>{if(!$('solution').hidden){$('solution').hidden=true;$('solutionButton').textContent='See solution';}});$('startPractice').addEventListener('click',startPractice);$('resultsRetry').addEventListener('click',()=>{showSetup();startPractice();});$('reviewPrev').addEventListener('click',()=>showReview(reviewIndex-1));$('reviewNext').addEventListener('click',()=>showReview(reviewIndex+1));$('hint').addEventListener('click',hint);$('solutionButton').addEventListener('click',toggleSolution);$('answerForm').addEventListener('submit',submit);function fillSkills(){ const byGrade=skills.by_grade?.[String($('grade').value)] || skills; $('skill').replaceChildren(...['Mixed Practice',...(byGrade[$('topic').value]||[])].map(t=>new Option(t,t))); }
 function fillTopics(){ $('topic').replaceChildren(...(topics[$('grade').value]||[]).map(t=>new Option(t,t)));fillSkills(); }
 function changeSelection(){if(!ready||busy||sessionActive||pending)return;showSetup();}
 function syncFilterButtons(){
@@ -1344,4 +1633,127 @@ $('signOut').addEventListener('click',()=>{for(const key of ['token','username',
 $('sidebar').addEventListener('click',e=>{if(narrow.matches&&e.target.closest('a')){shell.classList.remove('nav-open');updateMenu();}});
 
 </script>
-</body></html>
+
+<script>
+(function(){
+  async function updateAnnouncementBadge(){
+    const badge=document.getElementById('navAnnouncementBadge');
+    const token=localStorage.getItem('token');
+    if(!badge || !token)return;
+    try{
+      const response=await fetch('https://api.practiceonline.co.za/api/announcements/profile-summary',{cache:'no-store',headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)return;
+      const data=await response.json();
+      const count=Math.max(0,Number(data.count)||0);
+      badge.textContent=String(count);
+      badge.hidden=count===0;
+    }catch{}
+  }
+  window.addEventListener('load',updateAnnouncementBadge);
+})();
+</script>
+<div id="loadingState" class="loading-state" role="status" aria-live="polite" hidden><div class="po-loading-ring" aria-hidden="true"><span style="--loader-index:0"></span><span style="--loader-index:1"></span><span style="--loader-index:2"></span><span style="--loader-index:3"></span><span style="--loader-index:4"></span><span style="--loader-index:5"></span><span style="--loader-index:6"></span><span style="--loader-index:7"></span><span style="--loader-index:8"></span><span style="--loader-index:9"></span><span style="--loader-index:10"></span><span style="--loader-index:11"></span><span style="--loader-index:12"></span><span style="--loader-index:13"></span><span style="--loader-index:14"></span><span style="--loader-index:15"></span><span style="--loader-index:16"></span><span style="--loader-index:17"></span><span style="--loader-index:18"></span><span style="--loader-index:19"></span><span style="--loader-index:20"></span><span style="--loader-index:21"></span><span style="--loader-index:22"></span><span style="--loader-index:23"></span></div><span class="sr-only">Loading</span></div>
+<style id="po-account-position-only">
+.po-account-position{min-width:0;flex-shrink:0;margin-top:8px;}
+.po-account-position [data-po-account-label]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.po-account-position .po-account-avatar{width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;filter:brightness(0) saturate(100%) invert(11%) sepia(25%) saturate(2376%) hue-rotate(209deg) brightness(87%) contrast(95%);}
+.po-account-position .po-nav-row,.po-account-position .nav-row,.po-account-position .po-aside-heading{border-radius:7px;}
+</style><script id="po-account-position-sync">(()=>{const label=document.querySelector('[data-po-account-label]');const source=document.getElementById('accountName')||document.getElementById('topAccountName');if(!label||!source)return;function sync(){const n=source.textContent.trim();label.textContent=n&&!/^(loading[.\s…]*|practice online)$/i.test(n)?n:'My account';label.title=label.textContent;}sync();new MutationObserver(sync).observe(source,{childList:true,characterData:true,subtree:true});})();</script>
+<style id="po-account-final-order">
+.sidebar.po-disclosure-sidebar .po-account-position{margin-top:22px;padding-top:8px;border-top:1px solid #d5ddea;}
+.sidebar.po-disclosure-sidebar #portalSignOutBtn{margin-top:2px!important;border-top:0!important;}
+.sidebar .nav-bottom .po-account-position,.po-attempt-sidebar .po-aside-footer .po-account-position{margin-top:0;}
+.sidebar .nav-bottom #signOut,.po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin-top:2px!important;}
+</style>
+</body><style id="po-consistent-banner-spacing">
+
+html body .po-page-heading{min-height:64px!important;margin-top:0!important;margin-bottom:20px!important;padding:12px 18px!important;gap:12px!important;}
+html body .po-page-heading > div{min-width:0!important;}
+html body .po-page-heading > div > h2{color:#fff!important;font:600 16px/1.35 Arial,Helvetica,sans-serif!important;margin:0!important;padding:0!important;}
+html body .po-page-heading > div > p{color:#fff!important;font:400 12px/1.5 Arial,Helvetica,sans-serif!important;margin:3px 0 0!important;padding:0!important;}
+html body .po-page-heading .po-page-icon{color:#fff!important;}
+@media(max-width:600px){html body .po-page-heading{min-height:60px!important;padding:10px 12px!important;margin-bottom:16px!important;}}
+html body .shell .po-dynamic-content>main{padding-top:16px!important;margin-top:0!important;}
+</style>
+<style id="po-question-icon-dot-consistency">
+svg.po-light-outline:has(circle[stroke="none"]),svg.po-page-symbol:has(circle[stroke="none"]){stroke-width:1.35!important;}
+svg.po-light-outline circle[stroke="none"],svg.po-page-symbol circle[stroke="none"]{fill:currentColor!important;stroke:none!important;}
+</style>
+<style id="po-uniform-sidebar-spacing">
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section,
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section[data-nav-section="pricing"],
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-account-position{margin:0 0 3px!important;padding:0!important;border:0!important;}
+html body .sidebar.po-disclosure-sidebar .po-nav-row{min-height:48px!important;height:48px!important;}
+html body .sidebar.po-disclosure-sidebar #portalSignOutBtn{margin:0!important;min-height:48px!important;height:48px!important;border-top:0!important;}
+html body .sidebar nav > .nav-section,html body .sidebar nav > .nav-section:has(a[href="pricing.html"]),html body .sidebar .nav-bottom > .nav-section{margin:0 0 3px!important;padding:0!important;border:0!important;}
+html body .sidebar .nav-row{height:48px!important;min-height:48px!important;}
+html body .sidebar .nav-bottom{margin:0!important;padding:0!important;border:0!important;}
+html body .sidebar .nav-bottom #signOut,html body .sidebar .nav-bottom #signInLink{margin:0!important;min-height:48px!important;height:48px!important;}
+html body .po-attempt-sidebar .po-attempt-menu{gap:3px!important;}
+html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group,html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group[data-group="pricing"]{margin:0!important;padding:0!important;}
+html body .po-attempt-sidebar .po-aside-heading,html body .po-attempt-sidebar .po-aside-heading > a{height:48px!important;min-height:48px!important;}
+html body .po-attempt-sidebar .po-aside-footer{margin:0!important;padding:0!important;border:0!important;}
+html body .po-attempt-sidebar .po-aside-footer > .po-aside-group{margin:0 0 3px!important;padding:0!important;}
+html body .po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin:0!important;height:48px!important;min-height:48px!important;}
+</style>
+</html>
+<style id="po-pricing-reference-nav-alignment">
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,
+html body .po-attempt-sidebar .po-aside-heading > a {
+ box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:1 1 0!important;min-width:0!important;height:48px!important;min-height:48px!important;padding:0 10px!important;margin:0!important;gap:12px!important;font:550 13px/18px Arial,Helvetica,sans-serif!important;letter-spacing:normal!important;transform:none!important;text-align:left!important;
+}
+html body .sidebar.po-disclosure-sidebar .po-nav-row,
+html body .sidebar .nav-row,
+html body .po-attempt-sidebar .po-aside-heading {position:relative!important;display:flex!important;align-items:center!important;height:48px!important;min-height:48px!important;}
+html body .sidebar.po-disclosure-sidebar .po-nav-row > .po-nav-disclosure,
+html body .sidebar .nav-row > .nav-disclosure {
+ box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 30px!important;width:30px!important;height:40px!important;min-height:40px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;transform:none!important;
+}
+html body .sidebar.po-disclosure-sidebar .po-nav-row > button.nav-btn[data-portal-tab="home"],
+html body .sidebar .nav-row > a.nav-heading:has(.po-direct-triangle),
+html body .po-attempt-sidebar .po-aside-heading > a:has(.po-attempt-direct){position:relative!important;padding-right:30px!important;}
+html body .sidebar .po-nav-row .po-direct-triangle,
+html body .sidebar .nav-row .po-direct-triangle,
+html body .po-attempt-sidebar .po-aside-heading .po-attempt-direct {
+ position:absolute!important;right:5px!important;top:50%!important;transform:translateY(-50%)!important;width:20px!important;height:18px!important;min-width:20px!important;margin:0!important;padding:0!important;pointer-events:none!important;
+}
+html body .po-attempt-sidebar .po-aside-heading > .po-aside-toggle{flex:0 0 30px!important;width:30px!important;height:30px!important;position:relative!important;margin:0!important;padding:0!important;}
+html body .po-attempt-sidebar .po-aside-heading > .po-aside-toggle::before{left:9px!important;top:8px!important;}
+html body .po-attempt-sidebar .po-aside-heading > .po-aside-toggle::after{left:11px!important;top:8px!important;}
+</style>
+
+<style id="po-shared-navigation-typography">
+html body .sidebar, html body .po-attempt-sidebar,
+html body .sidebar :is(button,a,span), html body .po-attempt-sidebar :is(button,a,span),
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,
+html body .po-attempt-sidebar .po-aside-heading > a,
+html body #homePanel, html body #homePanel :is(h1,h2,h3,p,strong,span,button,a){
+ font-family:"Inter",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important;-webkit-text-stroke:0!important;
+}
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,html body .po-attempt-sidebar .po-aside-heading > a,
+html body .sidebar .po-nav-row > .nav-btn > span,html body .sidebar .nav-heading > span,
+html body .sidebar :is(#portalSignOutBtn,#signOut),html body .po-attempt-sidebar #poAsideSignOut{
+ font-size:13px!important;font-weight:500!important;line-height:18px!important;
+}
+html body #homePanel .po-home-hero h1{font-size:20px!important;font-weight:700!important;line-height:1.4!important;}
+html body #homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;}
+html body #homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;}
+html body #homePanel :is(.po-home-description,.po-home-intro,.po-home-hero p){font-size:13px!important;font-weight:400!important;line-height:1.5!important;}
+</style>
+
+<style id="po-single-focus-border">
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
+html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
+html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
+html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
+html body #practice #typedAnswerRow #learner:focus,
+html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
+ outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
+}
+</style>
