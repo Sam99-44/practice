@@ -1,3 +1,25 @@
+Account testing checklist
+0 of 10 passed
+[ ] Update first name and surname
+[ ] Update username
+[ ] Update grade and curriculum
+[ ] Confirm changes remain after signing out and signing in
+[ ] Receive deletion verification code
+[ ] Reject incorrect verification code
+[ ] Delete a test learner account
+[ ] Receive learner confirmation email
+[ ] Receive company notification email
+[ ] Confirm deleted account can no longer sign in
+Important: Use a test account first. Account deletion requires MongoDB transaction support. Accounts with payment history or active paid access are blocked from self-service deletion until we complete the subscription review.
+
+The code has passed syntax checks, but live database operations, imported authentication middleware, remaining associated data and actual email delivery still require integration testing.
+server-accounts-updated.txtDocumentUser-accounts-updated.txtDocumentlearning-content-accounts-updated.txtDocument
+
+
+Medium
+
+      User accounts updated
+ 
 import mongoose from "mongoose";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -323,6 +345,12 @@ const UserSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+
+    accountDeletionCodeHash: { type: String, default: null, select: false },
+    accountDeletionExpiresAt: { type: Date, default: null, select: false },
+    accountDeletionAttempts: { type: Number, default: 0, select: false },
+    accountDeletionSentAt: { type: Date, default: null, select: false },
+    accountDeletionEmail: { type: String, default: null, select: false },
 
     resetPasswordTokenHash: {
       type: String,
