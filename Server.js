@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -2004,17 +2008,26 @@ app.get("/test-email", async (req, res) => {
 });
 
 /* ------------------ AUTH MIDDLEWARE ------------------ */
-function authRequired(req, res, next) {
+async function authRequired(req, res, next) {
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return res.status(401).json({ message: "Missing token" });
-
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    next();
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (!/^[a-f0-9]{24}$/i.test(String(decoded?.userId || ""))) throw new Error("Invalid identity");
   } catch {
-    res.status(401).json({ message: "Invalid token" });
+    return res.status(401).json({ message: "Invalid token" });
+  }
+  try {
+    const user = await User.findById(decoded.userId).select("role").lean();
+    const principal = user || await Employee.findById(decoded.userId).select("role").lean();
+    if (!principal) return res.status(401).json({ message: "Account not found. Please sign in again." });
+    req.user = { ...decoded, role: principal.role };
+    return next();
+  } catch (error) {
+    console.error("Authentication lookup failed", error.message);
+    return res.status(503).json({ message: "Authentication temporarily unavailable." });
   }
 }
 
@@ -4180,6 +4193,13 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
     }
 
     const wasOnboardingCompleted = user.onboardingCompleted === true;
+    if (wasOnboardingCompleted && accountType !== undefined && String(accountType).trim().toLowerCase() !== user.accountType) {
+      return res.status(400).json({ message: "Contact support to change your account type." });
+    }
+    if (typeof email === "string" && email.trim().toLowerCase() !== user.email) {
+      return res.status(400).json({ message: "Email changes require separate verification. Contact support." });
+    }
+    const originalCellphone = user.cellphone;
 
     /*
      * Role is never changed by learner onboarding.
@@ -4366,7 +4386,7 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
 
     if (typeof howDidYouHearAboutUsOther === "string") {
       user.howDidYouHearAboutUsOther =
-        String(howDidYouHearAboutUs || "").trim().toLowerCase() === "other"
+        String(user.howDidYouHearAboutUs || "").trim().toLowerCase() === "other"
           ? String(howDidYouHearAboutUsOther || "").trim()
           : "";
     }
@@ -4400,13 +4420,13 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
       user.accountType === "practice";
 
     if (learnerLike) {
-      if (grade === undefined || grade === null || grade === "") {
+      if ((grade ?? user.grade) === null || (grade ?? user.grade) === undefined || (grade ?? user.grade) === "") {
         return res.status(400).json({
           message: "Please select your grade.",
         });
       }
 
-      const parsedGrade = Number(grade);
+      const parsedGrade = Number(grade === undefined ? user.grade : grade);
 
       if (
         !Number.isInteger(parsedGrade) ||
@@ -4420,7 +4440,7 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
 
       user.grade = parsedGrade;
 
-      const normalizedCurriculum = String(curriculum || "")
+      const normalizedCurriculum = String((curriculum === undefined ? user.curriculum : curriculum) || "")
         .trim()
         .toUpperCase();
 
@@ -4501,6 +4521,12 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
      */
     user.onboardingCompleted = true;
 
+    if (user.cellphone !== originalCellphone) {
+      user.phoneVerified = false;
+      user.phoneVerifiedAt = null;
+      user.phoneOtpHash = null;
+      user.phoneOtpExpiresAt = null;
+    }
     await user.save();
 
     if (user.accountType === "learner" && user.schoolName) {
@@ -4564,10 +4590,115 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
       });
     }
 
-    return res.status(500).json({
-      message: error?.message || "Failed to update profile",
-    });
+    if (error?.name === "ValidationError") return res.status(400).json({ message: "Please check your profile details." });
+    return res.status(500).json({ message: "Failed to update profile" });
   }
+});
+
+
+/* ------------------ SELF-SERVICE ACCOUNT DELETION ------------------ */
+const AccountDeletionNotice = mongoose.models.AccountDeletionNotice || mongoose.model("AccountDeletionNotice", new mongoose.Schema({
+  recipient: { type: String, required: true },
+  subject: { type: String, required: true },
+  body: { type: String, required: true },
+  nextAttemptAt: { type: Date, default: Date.now, index: true },
+  lockedUntil: { type: Date, default: null },
+  attempts: { type: Number, default: 0 }
+}, { timestamps: true }));
+
+const deletionLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, keyGenerator: req => String(req.user.userId), standardHeaders: true, legacyHeaders: false });
+const deletionFields = "+accountDeletionCodeHash +accountDeletionExpiresAt +accountDeletionAttempts +accountDeletionSentAt +accountDeletionEmail";
+function deletionHash(userId, email, code) {
+  return crypto.createHmac("sha256", process.env.JWT_SECRET).update(JSON.stringify(["account-deletion", String(userId), email, code])).digest("hex");
+}
+async function deletionNeedsReview(user, session = null) {
+  if (user.subscriptionStatus === "active" || user.premium || user.lastPaymentId || user.enrollmentStatus === "enrolled" ||
+      new Date(user.paidUntil || 0) > new Date() || new Date(user.premiumExpiresAt || 0) > new Date()) return true;
+  return Boolean(await Payment.exists({ userId: user._id }).session(session));
+}
+async function deliverDeletionNotices() {
+  for (let i = 0; i < 20; i++) {
+    const now = new Date();
+    const notice = await AccountDeletionNotice.findOneAndUpdate({ nextAttemptAt: { $lte: now }, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
+      { $set: { lockedUntil: new Date(Date.now() + 10 * 60 * 1000) }, $inc: { attempts: 1 } }, { new: true });
+    if (!notice) break;
+    try {
+      await sendEmail({ to: notice.recipient, subject: notice.subject, text: notice.body });
+      await AccountDeletionNotice.deleteOne({ _id: notice._id, lockedUntil: notice.lockedUntil });
+    } catch (error) {
+      await AccountDeletionNotice.updateOne({ _id: notice._id, lockedUntil: notice.lockedUntil }, { $set: { lockedUntil: null, nextAttemptAt: new Date(Date.now() + Math.min(60, 2 ** Math.min(notice.attempts, 6)) * 60000) } });
+      console.error("Account deletion notification delivery failed", String(notice._id));
+    }
+  }
+}
+app.post("/api/profile/me/deletion-code", authRequired, deletionLimiter, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select(deletionFields);
+    if (!user || user.role !== "learner" || !user.emailVerified) return res.status(403).json({ message: "A verified learner account is required." });
+    if (await deletionNeedsReview(user)) return res.status(409).json({ message: "Please contact support to review your subscription or payment history before deleting your account." });
+    const now = new Date();
+    const code = String(crypto.randomInt(100000, 1000000));
+    const hash = deletionHash(user._id, user.email, code);
+    const claimed = await User.updateOne({ _id: user._id, role: "learner", email: user.email, emailVerified: true, $or: [{ accountDeletionSentAt: null }, { accountDeletionSentAt: { $lte: new Date(Date.now() - 60000) } }] },
+      { $set: { accountDeletionCodeHash: hash, accountDeletionExpiresAt: new Date(Date.now() + 600000), accountDeletionAttempts: 0, accountDeletionSentAt: now, accountDeletionEmail: user.email } });
+    if (!claimed.modifiedCount) return res.status(429).json({ message: "Please wait one minute before requesting another code." });
+    try {
+      await sendEmail({ to: user.email, subject: "Practice Online account deletion verification", text: `Your account deletion code is ${code}. It expires in 10 minutes. Do not share it. If you did not request deletion, ignore this email and contact support.` });
+    } catch (error) {
+      await User.updateOne({ _id: user._id, accountDeletionCodeHash: hash }, { $set: { accountDeletionCodeHash: null, accountDeletionExpiresAt: null } });
+      return res.status(503).json({ message: "Could not send your verification code. Please try again later." });
+    }
+    return res.json({ message: "Verification code sent to your registered email." });
+  } catch (error) {
+    console.error("Deletion code request failed", error.message);
+    return res.status(500).json({ message: "Could not request verification code." });
+  }
+});
+app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) => {
+  const code = req.body?.code;
+  if (typeof code !== "string" || !/^\d{6}$/.test(code) || req.body?.confirm !== true) return res.status(400).json({ message: "Enter the six-digit code and confirm deletion." });
+  let session;
+  let photo = "";
+  try {
+    const user = await User.findById(req.user.userId).select(deletionFields);
+    if (!user || user.role !== "learner" || !user.emailVerified) return res.status(403).json({ message: "A verified learner account is required." });
+    if (await deletionNeedsReview(user)) return res.status(409).json({ message: "Contact support to review your payment or subscription history before deletion." });
+    const hash = deletionHash(user._id, user.email, code);
+    const filter = { _id: user._id, role: "learner", email: user.email, emailVerified: true, accountDeletionEmail: user.email, accountDeletionExpiresAt: { $gt: new Date() }, accountDeletionAttempts: { $lt: 5 }, accountDeletionCodeHash: user.accountDeletionCodeHash };
+    if (!user.accountDeletionCodeHash || user.accountDeletionCodeHash !== hash) {
+      if (user.accountDeletionCodeHash) await User.updateOne(filter, { $inc: { accountDeletionAttempts: 1 } });
+      return res.status(400).json({ message: "Invalid or expired code. Request a new code if needed." });
+    }
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      const current = await User.findOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }).session(session);
+      if (!current) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
+      if (await deletionNeedsReview(current, session)) throw Object.assign(new Error("Contact support before deleting this account."), { publicStatus: 409 });
+      const removed = await User.deleteOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }, { session });
+      if (removed.deletedCount !== 1) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
+      await Result.deleteMany({ userId: current._id }, { session });
+      await QuizRating.deleteMany({ learnerId: current._id }, { session });
+      await Announcement.updateMany({ "responses.student": current._id }, { $pull: { responses: { student: current._id } } }, { session });
+      photo = current.profilePhoto || "";
+      const name = current.firstName || "Learner";
+      const reference = current.learnerNumber || current.studentNumber || String(current._id);
+      const date = formatEmailDate(new Date());
+      await AccountDeletionNotice.create([
+        { recipient: current.email, subject: "Your Practice Online account has been deleted", body: `Hi ${name},\n\nYour Practice Online account has been successfully deleted. You no longer have access to your account or saved results. Thank you for being part of Practice Online. If you did not request this, contact ${SUPPORT_NOTIFICATION_EMAIL}.\n\nKind regards,\nPractice Online Team` },
+        { recipient: SUPPORT_NOTIFICATION_EMAIL, subject: `Account deletion notification - ${reference}`, body: `An account has been deleted.\nName: ${current.fullName || name}\nEmail: ${current.email}\nUsername: ${current.username}\nLearner reference: ${reference}\nAccount type: ${current.accountType}\nGrade: ${current.grade || "Not applicable"}\nRegistered: ${formatEmailDate(current.createdAt)}\nDeleted: ${date} (South Africa)` }
+      ], { session });
+    });
+    if (photo.startsWith("/uploads/profile/")) {
+      const filename = path.basename(photo);
+      if (filename.startsWith(`user-${user._id}-`)) await fs.promises.unlink(path.join(profileUploadDir, filename)).catch(error => { if (error.code !== "ENOENT") console.error("Deleted account photo cleanup failed", error.code); });
+    }
+    // Notifications were committed atomically with deletion; the scheduler retries delivery.
+    return res.json({ message: "Your account has been deleted. Confirmation emails have been queued.", deleted: true });
+  } catch (error) {
+    if (error.publicStatus) return res.status(error.publicStatus).json({ message: error.message });
+    console.error("Account deletion failed", error.message);
+    return res.status(500).json({ message: "Could not complete account deletion. Please contact support." });
+  } finally { if (session) await session.endSession(); }
 });
 
 app.post(
@@ -9024,6 +9155,10 @@ mongoose
       console.error("Initial quiz reminder scheduler check failed:", error.message);
     });
 
+    await AccountDeletionNotice.init();
+    const checkDeletionNotices = () => deliverDeletionNotices().catch(error => console.error("Deletion notification worker failed", error.message));
+    setInterval(checkDeletionNotices, 30000);
+    checkDeletionNotices();
     app.listen(PORT, () => console.log(`Server running on ${PORT}`));
   })
   .catch((err) => console.error("Mongo error:", err.message));
