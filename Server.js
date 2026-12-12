@@ -4193,6 +4193,14 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
     }
 
     const wasOnboardingCompleted = user.onboardingCompleted === true;
+    if (wasOnboardingCompleted) {
+      const lockedFields = { firstName, surname, fullName, grade };
+      for (const [key, value] of Object.entries(lockedFields)) {
+        if (value !== undefined && String(value ?? "").trim() !== String(user[key] ?? "").trim()) {
+          return res.status(400).json({ message: "First name, surname and grade cannot be changed here. Please contact Support." });
+        }
+      }
+    }
     if (wasOnboardingCompleted && accountType !== undefined && String(accountType).trim().toLowerCase() !== user.accountType) {
       return res.status(400).json({ message: "Contact support to change your account type." });
     }
