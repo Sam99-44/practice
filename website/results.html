@@ -5,6 +5,15 @@
 <!doctype html>
 <html lang="en">
 <head>
+<style id="po-first-paint-guard">
+html.po-first-paint {background:#fff!important;}
+html.po-first-paint body {opacity:0!important;pointer-events:none!important;transition:none!important;}
+html.po-first-paint::after {content:"";position:fixed;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px dotted #3563a6;border-radius:50%;box-sizing:border-box;animation:poFirstPaintSpin 1s linear infinite;z-index:2147483647;pointer-events:none;}
+@keyframes poFirstPaintSpin {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){html.po-first-paint::after{animation:none;}}
+</style>
+<script id="po-first-paint-start">document.documentElement.classList.add('po-first-paint');</script>
+
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>Results | Practice Online</title>
@@ -566,6 +575,46 @@ html,body{background:#fff;font-family:Arial,Helvetica,sans-serif;font-size:13px}
 
 .results-main .pageHead h1,.results-main .pageHead p{font-family:"Inter",sans-serif!important;}
 </style>
+
+<style id="po-shared-navigation-typography">
+html body .sidebar, html body .po-attempt-sidebar,
+html body .sidebar :is(button,a,span), html body .po-attempt-sidebar :is(button,a,span),
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,
+html body .po-attempt-sidebar .po-aside-heading > a,
+html body #homePanel, html body #homePanel :is(h1,h2,h3,p,strong,span,button,a){
+ font-family:"Inter",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important;-webkit-text-stroke:0!important;
+}
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,html body .po-attempt-sidebar .po-aside-heading > a,
+html body .sidebar .po-nav-row > .nav-btn > span,html body .sidebar .nav-heading > span,
+html body .sidebar :is(#portalSignOutBtn,#signOut),html body .po-attempt-sidebar #poAsideSignOut{
+ font-size:13px!important;font-weight:500!important;line-height:18px!important;
+}
+html body #homePanel .po-home-hero h1{font-size:20px!important;font-weight:700!important;line-height:1.4!important;}
+html body #homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;}
+html body #homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;}
+html body #homePanel :is(.po-home-description,.po-home-intro,.po-home-hero p){font-size:13px!important;font-weight:400!important;line-height:1.5!important;}
+</style>
+<style id="po-single-focus-border">
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
+html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
+html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
+html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
+html body #practice #typedAnswerRow #learner:focus,
+html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
+ outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
+}
+</style>
+<style id="po-sidebar-contained-navigation">
+html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
+html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
+html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
+html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
+html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
+</style>
 </head>
 
 <body>
@@ -995,47 +1044,18 @@ loadTopbarAnnouncementCount();
 loadResults();
 </script>
 
+<script id="po-first-paint-finish">
+(function(){
+ const root=document.documentElement;
+ const domReady=new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve();});
+ const fontsReady=document.fonts?Promise.race([document.fonts.load('500 13px Inter').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]):Promise.resolve();
+ const routeReady=new Promise(resolve=>{
+   if(!root.classList.contains('po-route-starting')){resolve();return;}
+   const observer=new MutationObserver(()=>{if(!root.classList.contains('po-route-starting')){observer.disconnect();resolve();}});
+   observer.observe(root,{attributes:true,attributeFilter:['class']});
+ });
+ Promise.all([domReady,fontsReady,routeReady]).then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('po-first-paint'))));
+})();
+</script>
 </body>
 </html>
-
-<style id="po-shared-navigation-typography">
-html body .sidebar, html body .po-attempt-sidebar,
-html body .sidebar :is(button,a,span), html body .po-attempt-sidebar :is(button,a,span),
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
-html body .sidebar .nav-row > a.nav-heading,
-html body .po-attempt-sidebar .po-aside-heading > a,
-html body #homePanel, html body #homePanel :is(h1,h2,h3,p,strong,span,button,a){
- font-family:"Inter",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important;-webkit-text-stroke:0!important;
-}
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
-html body .sidebar .nav-row > a.nav-heading,html body .po-attempt-sidebar .po-aside-heading > a,
-html body .sidebar .po-nav-row > .nav-btn > span,html body .sidebar .nav-heading > span,
-html body .sidebar :is(#portalSignOutBtn,#signOut),html body .po-attempt-sidebar #poAsideSignOut{
- font-size:13px!important;font-weight:500!important;line-height:18px!important;
-}
-html body #homePanel .po-home-hero h1{font-size:20px!important;font-weight:700!important;line-height:1.4!important;}
-html body #homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;}
-html body #homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;}
-html body #homePanel :is(.po-home-description,.po-home-intro,.po-home-hero p){font-size:13px!important;font-weight:400!important;line-height:1.5!important;}
-</style>
-
-<style id="po-single-focus-border">
-html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
-html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
-html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
-html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
-html body #practice #typedAnswerRow #learner:focus,
-html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
- outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
-}
-</style>
-
-<style id="po-sidebar-contained-navigation">
-html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
-html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
-html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
-html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
-html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
-</style>
