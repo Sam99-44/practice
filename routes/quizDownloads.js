@@ -1,4 +1,10 @@
 
+
+
+
+// routes/quizDownloads.js
+// Authenticated, on-demand question paper and memorandum PDFs.
+// This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -322,6 +328,11 @@ function getInterCss() {
 }
 
 const PRINT_CSS = `
+@media screen{body{max-width:210mm;margin:0 auto!important;padding:16mm 17mm 17mm!important}.preview-website{text-align:right;font-size:10px;color:#475569;margin-bottom:8px}}
+@media screen and (max-width:600px){body{padding:16px!important}.watermark{font-size:clamp(28px,9vw,58pt)!important}}
+@media print{.preview-website{display:none}}
+@page{@bottom-left{content:"Practice Online";font-size:9px;color:#475569}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:9px;color:#475569}}
+
 *{box-sizing:border-box} html,body{margin:0;padding:0;background:#fff;color:#111827}
 body{font-family:"Inter",sans-serif;font-size:13px;font-weight:400;color:#111827;line-height:1.5;letter-spacing:normal;word-spacing:normal;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 button,input,select,textarea{font-family:inherit}
@@ -390,7 +401,7 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   const topic = clean(quiz.topic);
   const html = `<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` +
     `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}</style></head><body>` +
-    `<div class="watermark" aria-hidden="true">Practice Online</div><header class="brand"><div><div class="brand-name">Practice Online</div><div class="tagline">Learn with understanding</div></div><div class="brand-code">${escapeHtml(assessmentCode)}</div></header>` +
+    `<div class="watermark" aria-hidden="true">Practice Online</div><div class="preview-website">Visit https://practiceonline.co.za/</div><header class="brand"><div><div class="brand-name">Practice Online</div><div class="tagline">Learn with understanding</div></div><div class="brand-code">${escapeHtml(assessmentCode)}</div></header>` +
     `<div class="paper-head"><div class="paper-type">${memo ? 'Memorandum' : 'Question paper'}</div><h1>${escapeHtml(title)}</h1><p class="subtitle">${escapeHtml(subject)}${topic && topic !== title ? ` · ${escapeHtml(topic)}` : ''}</p><div class="meta"><span>${escapeHtml(paper)} · ${escapeHtml(level)}</span><span>${index} ${index === 1 ? 'question' : 'questions'}</span><span>${marks} marks</span><span>${Number(quiz.timeLimitMinutes) || 0} minutes</span></div></div>` +
     (instructions ? `<section class="instructions"><h2>Instructions</h2>${rich(instructions)}</section>` : '') +
     sections.join('') + `<div class="end-paper">END OF ${memo ? 'MEMORANDUM' : 'QUESTION PAPER'}</div></body></html>`;
@@ -470,6 +481,10 @@ export function registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit
       const html = await buildQuizPdfHtml(quiz, kind, images);
       const code = String(quiz.assessmentCode || `quiz-${req.params.id}`).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 70);
       const filename = `${code}-${kind}.pdf`;
+      if (req.query.format === 'preview') {
+        if (controller.signal.aborted || res.destroyed) return;
+        return res.status(200).json({ html, filename });
+      }
       const buffer = await renderPdf(html, code, controller.signal);
       if (res.destroyed) return;
       if (controller.signal.aborted) throw fail(503, 'The download took too long. Please try again.');
