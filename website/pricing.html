@@ -4,12 +4,19 @@
 
 
 
-
-
 <!DOCTYPE html>
 
 <html lang="en">
 <head>
+<style id="po-first-paint-guard">
+html.po-first-paint {background:#fff!important;}
+html.po-first-paint body {opacity:0!important;pointer-events:none!important;transition:none!important;}
+html.po-first-paint::after {content:"";position:fixed;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px dotted #3563a6;border-radius:50%;box-sizing:border-box;animation:poFirstPaintSpin 1s linear infinite;z-index:2147483647;pointer-events:none;}
+@keyframes poFirstPaintSpin {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){html.po-first-paint::after{animation:none;}}
+</style>
+<script id="po-first-paint-start">document.documentElement.classList.add('po-first-paint');</script>
+
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
 <meta content="#1b1648" name="theme-color"/>
@@ -324,7 +331,6 @@ h2{font-size:19px;line-height:1.35;color:var(--nav);margin:0}.intro{color:var(--
 }
 </style>
 
-
 <style id="po-footer-no-divider">.po-site-footer .po-footer-bottom{border-top:0!important;border-bottom:0!important;box-shadow:none!important}</style>
 <style id="po-facebook-footer-style">.po-site-footer .po-footer-facebook{display:inline-flex!important;align-items:center;gap:8px;width:fit-content;line-height:1.35!important;margin:2px 0 0!important;color:#45516b!important;text-decoration:none!important}.po-site-footer .po-footer-facebook img{display:block;width:17px;height:17px;min-width:17px;object-fit:contain}.po-site-footer .po-footer-facebook:hover{color:#4059b8!important;text-decoration:underline!important}.po-site-footer .po-footer-facebook:focus-visible{outline:2px solid #526fd0;outline-offset:3px}</style>
 <style id="po-social-footer-style">
@@ -388,6 +394,141 @@ h2{font-size:19px;line-height:1.35;color:var(--nav);margin:0}.intro{color:var(--
 
 <style id="po-sidebar-pricing-order">
 .sidebar nav > .nav-section:has(a[href="pricing.html"]){margin-top:20px!important;}
+</style>
+
+<style>
+.sidebar svg.po-sidebar-icon{stroke-width:1.35!important;color:#1b1648;width:19px!important;height:19px!important;flex:0 0 19px!important;}
+#homePanel .po-home-symbol svg.po-light-outline{width:28px!important;height:28px!important;flex:0 0 28px!important;stroke-width:1.35!important;color:#fff;}
+.menuItem svg.po-light-outline{width:18px;height:18px;flex-shrink:0;color:#1b1648;}
+</style>
+<style id="po-unified-ui">
+:root{--po-ink:#111827;--po-muted:#536174;--po-hover:#e7edf5;--po-selected:#dce7f5;--po-focus:#3563a6}
+body{font-family:Inter,Arial,sans-serif}
+.sidebar{background:#f1f3f5!important;border-right:1px solid #e0e5eb!important}
+.sidebar .po-nav-row,.sidebar .nav-row{min-height:48px!important;border-radius:6px!important;align-items:center!important;box-shadow:none!important}
+.sidebar .po-nav-row:hover,.sidebar .nav-row:hover{background:var(--po-hover)!important}
+.sidebar .po-nav-row:has(.nav-btn.active),.sidebar .nav-row.selected{background:var(--po-selected)!important}
+.sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],.sidebar.po-disclosure-sidebar .po-nav-row > .po-pricing-link,.sidebar .nav-row > .nav-heading{display:flex!important;align-items:center!important;gap:12px!important;font-size:13px!important;font-weight:550!important;color:#111827!important;min-height:48px!important;text-align:left!important;transform:none!important}
+.sidebar .po-sidebar-icon{width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;stroke-width:1.35!important;margin:0!important}
+.sidebar .nav-child,.sidebar .po-subnav{font-size:12px!important;line-height:1.5!important}
+.sidebar a[href="cancel-subscription.html"]{font-size:12px!important;line-height:1.4!important;min-height:42px!important;gap:10px!important;white-space:normal!important}
+.sidebar a[href="cancel-subscription.html"]:not(.po-home-card) svg:not(.po-direct-triangle){width:17px!important;height:17px!important;flex:0 0 17px!important;stroke-width:1.35!important}
+.sidebar a.cancel-active{background:var(--po-selected)!important;border-radius:6px!important;color:#111827!important}
+.sidebar button:focus-visible,.sidebar a:focus-visible{outline:2px solid var(--po-focus)!important;outline-offset:-2px!important}
+.topbar-inner,.po-topbar-inner{max-width:1320px!important}
+.po-site-footer{background:#f1f3f5!important}
+#homePanel .po-home-wrap{max-width:960px!important;margin:0 auto!important;padding:34px 0 48px!important}
+#homePanel .po-home-hero{padding:0!important;border:0!important;background:transparent!important;margin:0 0 32px!important}
+#homePanel .po-home-hero h1{font-size:21px!important;font-weight:600!important;color:#000!important;line-height:1.4!important;margin:0 0 8px!important}
+#homePanel .po-home-hero p{font-size:13px!important;line-height:1.7!important;color:#111827!important;max-width:740px!important}
+#homePanel .po-home-section{margin:0 0 32px!important}
+#homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;color:#000!important;margin:0 0 7px!important}
+#homePanel .po-home-intro{font-size:13px!important;color:var(--po-muted)!important;line-height:1.65!important;margin:0 0 17px!important}
+#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;max-width:780px!important}
+#homePanel .po-home-card{min-height:158px!important;padding:18px!important;gap:8px!important;border-radius:6px!important;border:0!important;box-shadow:0 2px 4px #14233b15!important;transition:box-shadow .15s,filter .15s!important;transform:none!important}
+#homePanel .po-home-card:hover{filter:brightness(1.055)!important;box-shadow:0 4px 12px #14233b22!important;transform:none!important}
+#homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;line-height:1.4!important}
+#homePanel .po-home-description{font-size:13px!important;font-weight:400!important;line-height:1.55!important;color:#fff!important}
+#homePanel .po-home-symbol{height:30px!important;width:30px!important;flex:0 0 30px!important;background:transparent!important}
+#homePanel .po-home-symbol svg,#homePanel .po-home-symbol img{height:28px!important;width:28px!important;flex:0 0 28px!important;stroke-width:1.35!important;color:#fff!important}
+#homePanel .po-method{padding:0!important;border:0!important;background:transparent!important}
+#homePanel .po-method-step{display:flex!important;align-items:flex-start!important;gap:11px!important;min-height:85px!important;padding:5px 0!important}
+#homePanel .po-method-letter{width:34px!important;height:34px!important;flex:0 0 34px!important;display:grid!important;place-items:center!important;font-size:17px!important;border-radius:5px!important}
+#homePanel .po-method-step strong{font-size:13px!important;font-weight:600!important;color:#000!important}
+#homePanel .po-method-step p{font-size:12px!important;line-height:1.55!important;color:var(--po-muted)!important;margin:4px 0 0!important}
+#profilePanel .section-title{font-size:16px!important;color:#000!important;font-weight:600!important}
+#profilePanel .info-row{border:0!important;min-height:36px!important}
+#profilePanel .info-row .label,#profilePanel .info-row .value{font-size:13px!important;font-weight:400!important}
+#profilePanel #poEditUsername{background:transparent!important;border:0!important;color:#2458a6!important;box-shadow:none!important}
+.cancel-content{max-width:680px!important;margin:0 auto!important}
+.cancel-content h1{font-size:21px!important;font-weight:600!important;color:#000!important}
+.cancel-content p{font-size:13px!important;line-height:1.7!important}
+@media(max-width:1000px){#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:600px){#homePanel .po-home-wrap{padding:24px 0 32px!important}#homePanel .po-home-grid,#homePanel .po-method-grid{gap:12px!important}#homePanel .po-home-card{padding:15px!important;min-height:150px!important}}
+@media(max-width:420px){#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:1fr!important}#homePanel .po-method-step{min-height:58px!important}}
+@media(prefers-reduced-motion:reduce){#homePanel .po-home-card{transition:none!important}}
+</style>
+<style id="po-account-position-only">
+.po-account-position{min-width:0;flex-shrink:0;margin-top:8px;}
+.po-account-position [data-po-account-label]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.po-account-position .po-account-avatar{width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;filter:brightness(0) saturate(100%) invert(11%) sepia(25%) saturate(2376%) hue-rotate(209deg) brightness(87%) contrast(95%);}
+.po-account-position .po-nav-row,.po-account-position .nav-row,.po-account-position .po-aside-heading{border-radius:7px;}
+</style>
+<style id="po-account-final-order">
+.sidebar.po-disclosure-sidebar .po-account-position{margin-top:22px;padding-top:8px;border-top:1px solid #d5ddea;}
+.sidebar.po-disclosure-sidebar #portalSignOutBtn{margin-top:2px!important;border-top:0!important;}
+.sidebar .nav-bottom .po-account-position,.po-attempt-sidebar .po-aside-footer .po-account-position{margin-top:0;}
+.sidebar .nav-bottom #signOut,.po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin-top:2px!important;}
+</style>
+<style id="po-consistent-banner-spacing">
+
+html body .po-page-heading{min-height:64px!important;margin-top:0!important;margin-bottom:20px!important;padding:12px 18px!important;gap:12px!important;}
+html body .po-page-heading > div{min-width:0!important;}
+html body .po-page-heading > div > h2{color:#fff!important;font:600 16px/1.35 Arial,Helvetica,sans-serif!important;margin:0!important;padding:0!important;}
+html body .po-page-heading > div > p{color:#fff!important;font:400 12px/1.5 Arial,Helvetica,sans-serif!important;margin:3px 0 0!important;padding:0!important;}
+html body .po-page-heading .po-page-icon{color:#fff!important;}
+@media(max-width:600px){html body .po-page-heading{min-height:60px!important;padding:10px 12px!important;margin-bottom:16px!important;}}
+html body .app>.main{padding-top:16px!important;} html body .app>.main>.content{padding-top:0!important;margin-top:0!important;}
+</style>
+<style id="po-question-icon-dot-consistency">
+svg.po-light-outline:has(circle[stroke="none"]),svg.po-page-symbol:has(circle[stroke="none"]){stroke-width:1.35!important;}
+svg.po-light-outline circle[stroke="none"],svg.po-page-symbol circle[stroke="none"]{fill:currentColor!important;stroke:none!important;}
+</style>
+<style id="po-uniform-sidebar-spacing">
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section,
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section[data-nav-section="pricing"],
+html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-account-position{margin:0 0 3px!important;padding:0!important;border:0!important;}
+html body .sidebar.po-disclosure-sidebar .po-nav-row{min-height:48px!important;height:48px!important;}
+html body .sidebar.po-disclosure-sidebar #portalSignOutBtn{margin:0!important;min-height:48px!important;height:48px!important;border-top:0!important;}
+html body .sidebar nav > .nav-section,html body .sidebar nav > .nav-section:has(a[href="pricing.html"]),html body .sidebar .nav-bottom > .nav-section{margin:0 0 3px!important;padding:0!important;border:0!important;}
+html body .sidebar .nav-row{height:48px!important;min-height:48px!important;}
+html body .sidebar .nav-bottom{margin:0!important;padding:0!important;border:0!important;}
+html body .sidebar .nav-bottom #signOut,html body .sidebar .nav-bottom #signInLink{margin:0!important;min-height:48px!important;height:48px!important;}
+html body .po-attempt-sidebar .po-attempt-menu{gap:3px!important;}
+html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group,html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group[data-group="pricing"]{margin:0!important;padding:0!important;}
+html body .po-attempt-sidebar .po-aside-heading,html body .po-attempt-sidebar .po-aside-heading > a{height:48px!important;min-height:48px!important;}
+html body .po-attempt-sidebar .po-aside-footer{margin:0!important;padding:0!important;border:0!important;}
+html body .po-attempt-sidebar .po-aside-footer > .po-aside-group{margin:0 0 3px!important;padding:0!important;}
+html body .po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin:0!important;height:48px!important;min-height:48px!important;}
+</style>
+<style id="po-shared-navigation-typography">
+html body .sidebar, html body .po-attempt-sidebar,
+html body .sidebar :is(button,a,span), html body .po-attempt-sidebar :is(button,a,span),
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,
+html body .po-attempt-sidebar .po-aside-heading > a,
+html body #homePanel, html body #homePanel :is(h1,h2,h3,p,strong,span,button,a){
+ font-family:"Inter",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important;-webkit-text-stroke:0!important;
+}
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
+html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
+html body .sidebar .nav-row > a.nav-heading,html body .po-attempt-sidebar .po-aside-heading > a,
+html body .sidebar .po-nav-row > .nav-btn > span,html body .sidebar .nav-heading > span,
+html body .sidebar :is(#portalSignOutBtn,#signOut),html body .po-attempt-sidebar #poAsideSignOut{
+ font-size:13px!important;font-weight:500!important;line-height:18px!important;
+}
+html body #homePanel .po-home-hero h1{font-size:20px!important;font-weight:700!important;line-height:1.4!important;}
+html body #homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;}
+html body #homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;}
+html body #homePanel :is(.po-home-description,.po-home-intro,.po-home-hero p){font-size:13px!important;font-weight:400!important;line-height:1.5!important;}
+</style>
+<style id="po-single-focus-border">
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
+html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
+html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
+html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
+html body #practice #typedAnswerRow #learner:focus,
+html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
+ outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
+}
+</style>
+<style id="po-sidebar-contained-navigation">
+html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
+html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
+html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
+html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
+html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
 </style>
 </head>
 <body>
@@ -557,143 +698,21 @@ h2{font-size:19px;line-height:1.35;color:var(--nav);margin:0}.intro{color:var(--
 })();
 </script>
 
-<style>
-.sidebar svg.po-sidebar-icon{stroke-width:1.35!important;color:#1b1648;width:19px!important;height:19px!important;flex:0 0 19px!important;}
-#homePanel .po-home-symbol svg.po-light-outline{width:28px!important;height:28px!important;flex:0 0 28px!important;stroke-width:1.35!important;color:#fff;}
-.menuItem svg.po-light-outline{width:18px;height:18px;flex-shrink:0;color:#1b1648;}
-</style>
+<script id="po-account-position-sync">(()=>{const label=document.querySelector('[data-po-account-label]');const source=document.getElementById('accountName')||document.getElementById('topAccountName');if(!label||!source)return;function sync(){const n=source.textContent.trim();label.textContent=n&&!/^(loading[.\s…]*|practice online)$/i.test(n)?n:'My account';label.title=label.textContent;}sync();new MutationObserver(sync).observe(source,{childList:true,characterData:true,subtree:true});})();</script>
 
-<style id="po-unified-ui">
-:root{--po-ink:#111827;--po-muted:#536174;--po-hover:#e7edf5;--po-selected:#dce7f5;--po-focus:#3563a6}
-body{font-family:Inter,Arial,sans-serif}
-.sidebar{background:#f1f3f5!important;border-right:1px solid #e0e5eb!important}
-.sidebar .po-nav-row,.sidebar .nav-row{min-height:48px!important;border-radius:6px!important;align-items:center!important;box-shadow:none!important}
-.sidebar .po-nav-row:hover,.sidebar .nav-row:hover{background:var(--po-hover)!important}
-.sidebar .po-nav-row:has(.nav-btn.active),.sidebar .nav-row.selected{background:var(--po-selected)!important}
-.sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],.sidebar.po-disclosure-sidebar .po-nav-row > .po-pricing-link,.sidebar .nav-row > .nav-heading{display:flex!important;align-items:center!important;gap:12px!important;font-size:13px!important;font-weight:550!important;color:#111827!important;min-height:48px!important;text-align:left!important;transform:none!important}
-.sidebar .po-sidebar-icon{width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;stroke-width:1.35!important;margin:0!important}
-.sidebar .nav-child,.sidebar .po-subnav{font-size:12px!important;line-height:1.5!important}
-.sidebar a[href="cancel-subscription.html"]{font-size:12px!important;line-height:1.4!important;min-height:42px!important;gap:10px!important;white-space:normal!important}
-.sidebar a[href="cancel-subscription.html"]:not(.po-home-card) svg:not(.po-direct-triangle){width:17px!important;height:17px!important;flex:0 0 17px!important;stroke-width:1.35!important}
-.sidebar a.cancel-active{background:var(--po-selected)!important;border-radius:6px!important;color:#111827!important}
-.sidebar button:focus-visible,.sidebar a:focus-visible{outline:2px solid var(--po-focus)!important;outline-offset:-2px!important}
-.topbar-inner,.po-topbar-inner{max-width:1320px!important}
-.po-site-footer{background:#f1f3f5!important}
-#homePanel .po-home-wrap{max-width:960px!important;margin:0 auto!important;padding:34px 0 48px!important}
-#homePanel .po-home-hero{padding:0!important;border:0!important;background:transparent!important;margin:0 0 32px!important}
-#homePanel .po-home-hero h1{font-size:21px!important;font-weight:600!important;color:#000!important;line-height:1.4!important;margin:0 0 8px!important}
-#homePanel .po-home-hero p{font-size:13px!important;line-height:1.7!important;color:#111827!important;max-width:740px!important}
-#homePanel .po-home-section{margin:0 0 32px!important}
-#homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;color:#000!important;margin:0 0 7px!important}
-#homePanel .po-home-intro{font-size:13px!important;color:var(--po-muted)!important;line-height:1.65!important;margin:0 0 17px!important}
-#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important;max-width:780px!important}
-#homePanel .po-home-card{min-height:158px!important;padding:18px!important;gap:8px!important;border-radius:6px!important;border:0!important;box-shadow:0 2px 4px #14233b15!important;transition:box-shadow .15s,filter .15s!important;transform:none!important}
-#homePanel .po-home-card:hover{filter:brightness(1.055)!important;box-shadow:0 4px 12px #14233b22!important;transform:none!important}
-#homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;line-height:1.4!important}
-#homePanel .po-home-description{font-size:13px!important;font-weight:400!important;line-height:1.55!important;color:#fff!important}
-#homePanel .po-home-symbol{height:30px!important;width:30px!important;flex:0 0 30px!important;background:transparent!important}
-#homePanel .po-home-symbol svg,#homePanel .po-home-symbol img{height:28px!important;width:28px!important;flex:0 0 28px!important;stroke-width:1.35!important;color:#fff!important}
-#homePanel .po-method{padding:0!important;border:0!important;background:transparent!important}
-#homePanel .po-method-step{display:flex!important;align-items:flex-start!important;gap:11px!important;min-height:85px!important;padding:5px 0!important}
-#homePanel .po-method-letter{width:34px!important;height:34px!important;flex:0 0 34px!important;display:grid!important;place-items:center!important;font-size:17px!important;border-radius:5px!important}
-#homePanel .po-method-step strong{font-size:13px!important;font-weight:600!important;color:#000!important}
-#homePanel .po-method-step p{font-size:12px!important;line-height:1.55!important;color:var(--po-muted)!important;margin:4px 0 0!important}
-#profilePanel .section-title{font-size:16px!important;color:#000!important;font-weight:600!important}
-#profilePanel .info-row{border:0!important;min-height:36px!important}
-#profilePanel .info-row .label,#profilePanel .info-row .value{font-size:13px!important;font-weight:400!important}
-#profilePanel #poEditUsername{background:transparent!important;border:0!important;color:#2458a6!important;box-shadow:none!important}
-.cancel-content{max-width:680px!important;margin:0 auto!important}
-.cancel-content h1{font-size:21px!important;font-weight:600!important;color:#000!important}
-.cancel-content p{font-size:13px!important;line-height:1.7!important}
-@media(max-width:1000px){#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-@media(max-width:600px){#homePanel .po-home-wrap{padding:24px 0 32px!important}#homePanel .po-home-grid,#homePanel .po-method-grid{gap:12px!important}#homePanel .po-home-card{padding:15px!important;min-height:150px!important}}
-@media(max-width:420px){#homePanel .po-home-grid,#homePanel .po-method-grid{grid-template-columns:1fr!important}#homePanel .po-method-step{min-height:58px!important}}
-@media(prefers-reduced-motion:reduce){#homePanel .po-home-card{transition:none!important}}
-</style>
-<style id="po-account-position-only">
-.po-account-position{min-width:0;flex-shrink:0;margin-top:8px;}
-.po-account-position [data-po-account-label]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.po-account-position .po-account-avatar{width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;filter:brightness(0) saturate(100%) invert(11%) sepia(25%) saturate(2376%) hue-rotate(209deg) brightness(87%) contrast(95%);}
-.po-account-position .po-nav-row,.po-account-position .nav-row,.po-account-position .po-aside-heading{border-radius:7px;}
-</style><script id="po-account-position-sync">(()=>{const label=document.querySelector('[data-po-account-label]');const source=document.getElementById('accountName')||document.getElementById('topAccountName');if(!label||!source)return;function sync(){const n=source.textContent.trim();label.textContent=n&&!/^(loading[.\s…]*|practice online)$/i.test(n)?n:'My account';label.title=label.textContent;}sync();new MutationObserver(sync).observe(source,{childList:true,characterData:true,subtree:true});})();</script>
-<style id="po-account-final-order">
-.sidebar.po-disclosure-sidebar .po-account-position{margin-top:22px;padding-top:8px;border-top:1px solid #d5ddea;}
-.sidebar.po-disclosure-sidebar #portalSignOutBtn{margin-top:2px!important;border-top:0!important;}
-.sidebar .nav-bottom .po-account-position,.po-attempt-sidebar .po-aside-footer .po-account-position{margin-top:0;}
-.sidebar .nav-bottom #signOut,.po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin-top:2px!important;}
-</style>
+<script id="po-first-paint-finish">
+(function(){
+ const root=document.documentElement;
+ const domReady=new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve();});
+ const fontsReady=document.fonts?Promise.race([document.fonts.load('500 13px Inter').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]):Promise.resolve();
+ const routeReady=new Promise(resolve=>{
+   if(!root.classList.contains('po-route-starting')){resolve();return;}
+   const observer=new MutationObserver(()=>{if(!root.classList.contains('po-route-starting')){observer.disconnect();resolve();}});
+   observer.observe(root,{attributes:true,attributeFilter:['class']});
+ });
+ Promise.all([domReady,fontsReady,routeReady]).then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('po-first-paint'))));
+})();
+</script>
 </body>
-<style id="po-consistent-banner-spacing">
 
-html body .po-page-heading{min-height:64px!important;margin-top:0!important;margin-bottom:20px!important;padding:12px 18px!important;gap:12px!important;}
-html body .po-page-heading > div{min-width:0!important;}
-html body .po-page-heading > div > h2{color:#fff!important;font:600 16px/1.35 Arial,Helvetica,sans-serif!important;margin:0!important;padding:0!important;}
-html body .po-page-heading > div > p{color:#fff!important;font:400 12px/1.5 Arial,Helvetica,sans-serif!important;margin:3px 0 0!important;padding:0!important;}
-html body .po-page-heading .po-page-icon{color:#fff!important;}
-@media(max-width:600px){html body .po-page-heading{min-height:60px!important;padding:10px 12px!important;margin-bottom:16px!important;}}
-html body .app>.main{padding-top:16px!important;} html body .app>.main>.content{padding-top:0!important;margin-top:0!important;}
-</style>
-<style id="po-question-icon-dot-consistency">
-svg.po-light-outline:has(circle[stroke="none"]),svg.po-page-symbol:has(circle[stroke="none"]){stroke-width:1.35!important;}
-svg.po-light-outline circle[stroke="none"],svg.po-page-symbol circle[stroke="none"]{fill:currentColor!important;stroke:none!important;}
-</style>
-<style id="po-uniform-sidebar-spacing">
-html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section,
-html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-nav-section[data-nav-section="pricing"],
-html body .sidebar.po-disclosure-sidebar .po-nav-sections > .po-account-position{margin:0 0 3px!important;padding:0!important;border:0!important;}
-html body .sidebar.po-disclosure-sidebar .po-nav-row{min-height:48px!important;height:48px!important;}
-html body .sidebar.po-disclosure-sidebar #portalSignOutBtn{margin:0!important;min-height:48px!important;height:48px!important;border-top:0!important;}
-html body .sidebar nav > .nav-section,html body .sidebar nav > .nav-section:has(a[href="pricing.html"]),html body .sidebar .nav-bottom > .nav-section{margin:0 0 3px!important;padding:0!important;border:0!important;}
-html body .sidebar .nav-row{height:48px!important;min-height:48px!important;}
-html body .sidebar .nav-bottom{margin:0!important;padding:0!important;border:0!important;}
-html body .sidebar .nav-bottom #signOut,html body .sidebar .nav-bottom #signInLink{margin:0!important;min-height:48px!important;height:48px!important;}
-html body .po-attempt-sidebar .po-attempt-menu{gap:3px!important;}
-html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group,html body .po-attempt-sidebar .po-attempt-menu > .po-aside-group[data-group="pricing"]{margin:0!important;padding:0!important;}
-html body .po-attempt-sidebar .po-aside-heading,html body .po-attempt-sidebar .po-aside-heading > a{height:48px!important;min-height:48px!important;}
-html body .po-attempt-sidebar .po-aside-footer{margin:0!important;padding:0!important;border:0!important;}
-html body .po-attempt-sidebar .po-aside-footer > .po-aside-group{margin:0 0 3px!important;padding:0!important;}
-html body .po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin:0!important;height:48px!important;min-height:48px!important;}
-</style>
 </html>
-
-<style id="po-shared-navigation-typography">
-html body .sidebar, html body .po-attempt-sidebar,
-html body .sidebar :is(button,a,span), html body .po-attempt-sidebar :is(button,a,span),
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
-html body .sidebar .nav-row > a.nav-heading,
-html body .po-attempt-sidebar .po-aside-heading > a,
-html body #homePanel, html body #homePanel :is(h1,h2,h3,p,strong,span,button,a){
- font-family:"Inter",sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;text-shadow:none!important;-webkit-text-stroke:0!important;
-}
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > button.nav-btn[data-portal-tab],
-html body .sidebar.po-disclosure-sidebar .po-nav-section .po-nav-row > a.po-pricing-link,
-html body .sidebar .nav-row > a.nav-heading,html body .po-attempt-sidebar .po-aside-heading > a,
-html body .sidebar .po-nav-row > .nav-btn > span,html body .sidebar .nav-heading > span,
-html body .sidebar :is(#portalSignOutBtn,#signOut),html body .po-attempt-sidebar #poAsideSignOut{
- font-size:13px!important;font-weight:500!important;line-height:18px!important;
-}
-html body #homePanel .po-home-hero h1{font-size:20px!important;font-weight:700!important;line-height:1.4!important;}
-html body #homePanel .po-home-section h2{font-size:16px!important;font-weight:600!important;}
-html body #homePanel .po-home-card strong{font-size:14px!important;font-weight:600!important;}
-html body #homePanel :is(.po-home-description,.po-home-intro,.po-home-hero p){font-size:13px!important;font-weight:400!important;line-height:1.5!important;}
-</style>
-
-<style id="po-single-focus-border">
-html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
-html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
-html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
-html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
-html body #practice #typedAnswerRow #learner:focus,
-html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
- outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
-}
-</style>
-
-<style id="po-sidebar-contained-navigation">
-html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
-html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
-html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
-html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
-html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
-</style>
