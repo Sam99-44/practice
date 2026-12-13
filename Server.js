@@ -1,5 +1,10 @@
 
 
+test-quiz-pdf.mjs
+Code
+Show less
+
+
 
 
 
@@ -50,6 +55,7 @@ import Employee from "./models/Employee.js";
 import tasksRoutes from "./routes/tasks.js";
 import createInternalReviewRoutes from "./routes/internalReviews.js";
 import createDynamicPracticeRoutes from "./routes/dynamicPractice.js";
+import { registerQuizDownloads } from "./routes/quizDownloads.js";
 
 import helmet from "helmet";
 import mongoSanitize from "express-mongo-sanitize";
@@ -5242,6 +5248,9 @@ app.get("/api/quizzes", authRequired, async (req, res) => {
     });
   }
 });
+
+/* ------------------ QUIZ PDF DOWNLOADS ------------------ */
+registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit });
 
 app.get("/api/quizzes/:id", authRequired, async (req, res) => {
   try {
