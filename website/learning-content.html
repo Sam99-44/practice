@@ -5711,8 +5711,12 @@ const menuToggleBtn=document.getElementById("menuToggleBtn"),menuDropdown=docume
 }
 function poReadWithTimeout(url, options={}){
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),20000);
-  return fetch(url,{...options,signal:controller.signal}).finally(()=>clearTimeout(timer));
+  const upstream=options.signal;
+  const abort=()=>controller.abort();
+  if(upstream?.aborted) abort();
+  else upstream?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(abort,20000);
+  return fetch(url,{...options,signal:controller.signal}).finally(()=>{clearTimeout(timer);upstream?.removeEventListener('abort',abort);});
 }
 let poAuthInFlight=null;
 function poAuthResponse(){
@@ -5736,46 +5740,36 @@ loadProfile();
     "support": document.getElementById("supportPanel")
   };
 
-  const loaded = {
-    "results": false,
-    "announcements": false
-  };
-
+  const loaded = new Set();
+  let activeName = null;
+  let routeController = null;
+  let queued = null;
   async function activatePortalPanel(name){
     if(!Object.prototype.hasOwnProperty.call(panelMap,name)) name="home";
-    portalTabs.forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.portalTab === name);
+    if(activeName!==name){
+      routeController?.abort();
+      clearTimeout(queued);
+      routeController=new AbortController();
+      activeName=name;
+    }
+    const signal=routeController.signal;
+    document.documentElement.dataset.poActivePanel=name;
+    portalTabs.forEach(btn=>btn.classList.toggle("active",btn.dataset.portalTab===name));
+    Object.entries(panelMap).forEach(([key,panel])=>{
+      if(panel){panel.classList.toggle("active",key===name);panel.hidden=key!==name;panel.inert=key!==name;}
     });
-
-    Object.entries(panelMap).forEach(([key,panel]) => {
-      if(panel){panel.classList.toggle("active", key === name);panel.hidden=key!==name;}
-    });
-
-    if(name === "quizzes" || name === "grade-challenge"){
-      setTimeout(()=>{if(typeof window.poLoadAssessments === "function") window.poLoadAssessments();},0);
-    }
-
-    if(name === "results" && !loaded.results){
-      loaded.results = true;
-      setTimeout(async () => {
-        if(typeof window.loadPortalResults === "function"){
-          await window.loadPortalResults();
-        }else{
-          loaded.results = false;
+    clearTimeout(queued);
+    queued=setTimeout(async()=>{
+      if(signal.aborted || activeName!==name) return;
+      try{
+        if(name==='quizzes'||name==='grade-challenge') await window.poLoadAssessments?.(signal,name);
+        else if(name==='results'&&!loaded.has(name)){
+          if(await window.loadPortalResults?.(signal)) loaded.add(name);
+        }else if(name==='announcements'&&!loaded.has(name)){
+          if(await window.loadPortalAnnouncements?.(signal)) loaded.add(name);
         }
-      }, 0);
-    }
-
-    if(name === "announcements" && !loaded.announcements){
-      loaded.announcements = true;
-      setTimeout(async () => {
-        if(typeof window.loadPortalAnnouncements === "function"){
-          await window.loadPortalAnnouncements();
-        }else{
-          loaded.announcements = false;
-        }
-      }, 0);
-    }
+      }catch(error){if(!signal.aborted) console.error('Portal section load failed',error);}
+    },0);
 
     try{
       history.replaceState(null, "", `#${name}`);
@@ -6094,7 +6088,6 @@ function hydrateFromPayload(me, rawQuizzes, rawResults, renderImmediately = true
     if(id) resultsMap[id] = r;
   });
 
-  renderGradeChallenges();
   rebuildGroupedTopics();
 
   const topics = [...new Set(quizzes.map(q => q._topic).filter(Boolean))]
@@ -6104,7 +6097,7 @@ function hydrateFromPayload(me, rawQuizzes, rawResults, renderImmediately = true
     `<option value="all">All Topics</option>` +
     topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
 
-  if(renderImmediately) apply();
+  if(renderImmediately) poRenderSelectedAssessment();
 }
 
 
@@ -6166,7 +6159,7 @@ function apply(){
 
   manualExpand = false;
   lastRenderedGroups = filteredGroups;
-  requestAnimationFrame(() => render(filteredGroups));
+  requestAnimationFrame(() => {if(document.documentElement.dataset.poActivePanel==="quizzes") render(filteredGroups);});
 }
 
 function getTopicStats(topicQuizzes){
@@ -6461,18 +6454,25 @@ function showPortalQuizzesContent(){
   if(content) content.hidden = false;
 }
 
-async function loadPage(){
-  renderPortalQuizzesLoading();
+function poRenderSelectedAssessment(){
+  const name=document.documentElement.dataset.poActivePanel;
+  if(name==='quizzes'){showPortalQuizzesContent();apply();}
+  else if(name==='grade-challenge') renderGradeChallenges();
+}
+async function loadPage(signal){
+  if(signal.aborted) return;
+  if(document.documentElement.dataset.poActivePanel==='quizzes') renderPortalQuizzesLoading();
 
   try{
     const headers = { Authorization: `Bearer ${token}` };
 
     const [meRes, quizzesRes, resultsRes] = await Promise.all([
       poAuthResponse(),
-      poReadWithTimeout(`${API}/api/quizzes`, { headers,cache:"no-store" }),
-      poReadWithTimeout(`${API}/api/results/my`, { headers,cache:"no-store" })
+      poReadWithTimeout(`${API}/api/quizzes`, { headers,cache:"no-store",signal }),
+      poReadWithTimeout(`${API}/api/results/my`, { headers,cache:"no-store",signal })
     ]);
 
+    if(signal.aborted) return;
     if(meRes.status === 401){
       localStorage.removeItem("token");
       localStorage.removeItem("username");
@@ -6504,7 +6504,7 @@ async function loadPage(){
       try{
         const ratingsRes = await poReadWithTimeout(
           `${API}/api/quizzes/ratings/summary?ids=${encodeURIComponent(quizIds.join(","))}`,
-          { headers }
+          { headers,signal }
         );
         ratingsMap = await ratingsRes.json().catch(() => ({}));
       }catch(err){
@@ -6514,11 +6514,14 @@ async function loadPage(){
       ratingsMap = {};
     }
 
-    hydrateFromPayload(me, rawQuizzes, results, true);
+    if(signal.aborted) return;
+    hydrateFromPayload(me, rawQuizzes, results, false);
+    poRenderSelectedAssessment();
     // Do not store learner quiz and result data in a shared browser cache.
     poAssessmentsLoaded=true;
 
   }catch(err){
+    if(signal.aborted) return;
     console.error("Quizzes panel:", err);
 
     if(quizListEl) quizListEl.innerHTML = `<div class="empty">Could not load quizzes. Select Quizzes to try again.</div>`;
@@ -6527,7 +6530,7 @@ async function loadPage(){
     /*
      * If onboarding redirect has started, keep the quiz content hidden.
      */
-    if(!document.documentElement.dataset.profileSetupRedirect){
+    if(!signal.aborted && document.documentElement.dataset.poActivePanel==="quizzes" && !document.documentElement.dataset.profileSetupRedirect){
       showPortalQuizzesContent();
     }
   }
@@ -6535,11 +6538,16 @@ async function loadPage(){
 
 let poAssessmentsLoaded=false;
 let poAssessmentRequest=null;
+let poAssessmentSignal=null;
 try{localStorage.removeItem(QUIZ_CACHE_KEY);}catch(_){}
-window.poLoadAssessments=function(){
-  if(poAssessmentsLoaded) return Promise.resolve();
-  if(!poAssessmentRequest) poAssessmentRequest=loadPage().finally(()=>{poAssessmentRequest=null;});
-  return poAssessmentRequest;
+window.poLoadAssessments=function(signal,name){
+  if(signal.aborted) return Promise.resolve();
+  if(poAssessmentsLoaded){poRenderSelectedAssessment();return Promise.resolve();}
+  if(poAssessmentRequest&&poAssessmentSignal===signal) return poAssessmentRequest;
+  poAssessmentSignal=signal;
+  const request=loadPage(signal).finally(()=>{if(poAssessmentRequest===request)poAssessmentRequest=null;});
+  poAssessmentRequest=request;
+  return request;
 };
 
 </script>
@@ -6816,7 +6824,8 @@ function showPortalResultsContent(){
   if(content) content.hidden = false;
 }
 
-async function loadPortalResults(){
+async function loadPortalResults(signal){
+  if(signal?.aborted) return false;
   const list = document.getElementById("portalResultsList");
   if(!list) return;
 
@@ -6826,9 +6835,10 @@ async function loadPortalResults(){
 
   try{
     const res = await poReadWithTimeout(`${API}/api/results/my`, {
-      headers:{Authorization:`Bearer ${token}`}
+      signal,headers:{Authorization:`Bearer ${token}`}
     });
 
+    if(signal?.aborted) return false;
     if(res.status === 401){
       localStorage.removeItem("token");
       location.href = "login.html";
@@ -6847,6 +6857,7 @@ async function loadPortalResults(){
     }
 
     // Replace the complete in-memory result set only when everything is available.
+    if(signal?.aborted) return false;
     portalResultsData = [...results].sort(
       (a,b)=>portalResultDateValue(b)-portalResultDateValue(a)
     );
@@ -6864,8 +6875,10 @@ async function loadPortalResults(){
 
     // Reveal filters + table together only after all data has been processed.
     showPortalResultsContent();
+    return true;
 
   }catch(err){
+    if(signal?.aborted) return false;
     console.error("Results panel:", err);
     list.innerHTML = `<div class="portal-state">Could not load results. Please try again.</div>`;
     showPortalResultsContent();
@@ -6894,7 +6907,8 @@ function showPortalAnnouncementsContent(){
   if(content) content.hidden = false;
 }
 
-async function loadPortalAnnouncements(){
+async function loadPortalAnnouncements(signal){
+  if(signal?.aborted) return false;
   const list = document.getElementById("portalAnnouncementsList");
   const topBadge = document.getElementById("navAnnouncementBadge");
 
@@ -6907,9 +6921,10 @@ async function loadPortalAnnouncements(){
     let summaryCount = 0;
 
     const res = await poReadWithTimeout(`${API}/api/announcements`, {
-      headers:{ Authorization:`Bearer ${token}` }
+      signal,headers:{ Authorization:`Bearer ${token}` }
     });
 
+    if(signal?.aborted) return false;
     if(res.status === 401){
       localStorage.removeItem("token");
       location.href = "login.html";
@@ -6941,7 +6956,7 @@ async function loadPortalAnnouncements(){
     if(!announcements.length){
       try{
         const summaryRes = await poReadWithTimeout(`${API}/api/announcements/profile-summary`, {
-          headers:{ Authorization:`Bearer ${token}` }
+          signal,headers:{ Authorization:`Bearer ${token}` }
         });
 
         if(summaryRes.status === 401){
@@ -6967,6 +6982,7 @@ async function loadPortalAnnouncements(){
       }
     }
 
+    if(signal?.aborted) return false;
     if(topBadge){
       topBadge.textContent = String(
         Math.max(summaryCount, announcements.length)
@@ -6975,7 +6991,7 @@ async function loadPortalAnnouncements(){
 
     if(!announcements.length){
       list.innerHTML = `<div class="portal-announcement-empty-text">No announcements are available right now.</div>`;
-      return;
+      return true;
     }
 
     list.innerHTML = announcements.map(item => {
@@ -7030,8 +7046,10 @@ async function loadPortalAnnouncements(){
         </article>
       `;
     }).join("");
+    return true;
 
   }catch(err){
+    if(signal?.aborted) return false;
     console.error("Announcements panel:", err);
 
     if(topBadge) topBadge.textContent = "0";
@@ -7042,7 +7060,7 @@ async function loadPortalAnnouncements(){
       Critical: always stop the loader.
       This runs for success, empty results, fallback results and errors.
     */
-    showPortalAnnouncementsContent();
+    if(!signal?.aborted) showPortalAnnouncementsContent();
   }
 }
 
@@ -9108,4 +9126,9 @@ html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-a
 html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
 html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
 html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
+</style>
+
+<style id="po-isolated-panel-loading">
+html body .content-area .portal-panel[hidden],html body .content-area .portal-panel:not(.active),html body .content-area .portal-panel[hidden] .portal-new-loader,html body .content-area .portal-panel:not(.active) .portal-new-loader,html body .content-area .portal-panel [hidden] .portal-new-loader{display:none!important;visibility:hidden!important;animation:none!important;}
+html body .content-area .portal-panel[hidden] .portal-new-loader-ring span,html body .content-area .portal-panel:not(.active) .portal-new-loader-ring span{animation:none!important;}
 </style>
