@@ -6754,6 +6754,11 @@ html body .content-area > .portal-panel:not(.active) .portal-new-loader-ring spa
 #quizzesPanel .po-quiz-download-status[data-state="error"]{color:#a52626;}
 #quizzesPanel .po-quiz-download-status:empty{display:none;}
 </style>
+<style id="po-document-preview-style">
+.po-document-preview{width:min(900px,96vw);height:94dvh;max-height:94dvh;padding:0;border:1px solid #d5deeb;border-radius:8px;color:#111827;background:white;font:400 13px/1.5 Inter,sans-serif;overflow:hidden}
+.po-document-preview[open]{display:flex;flex-direction:column}.po-document-preview::backdrop{background:rgba(17,24,39,.45)}
+.po-document-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #d5deeb}.po-document-toolbar strong{font-weight:600}.po-document-actions{display:flex;gap:8px}.po-document-actions button{font:500 12px/1.5 Inter,sans-serif;padding:6px 12px;border:1px solid #d5deeb;border-radius:4px;background:white;color:#1b1648;cursor:pointer}.po-document-actions button:first-child{background:#1b1648;color:white}.po-document-actions button:disabled{opacity:.5;cursor:default}.po-document-preview iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner"><div class="accountLeft"><img alt="Account" class="accountIcon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E"/><div class="accountMeta"><div class="accountName" id="accountName">Loading...</div><div class="accountType" id="accountType">Account</div></div></div><div class="topbarRight"><a aria-label="Announcements" class="iconBtn" data-top-tab="announcements" href="learning-content.html#announcements" title="Announcements"><img alt="" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773864086/announcement2_upwybn.svg"/><span class="navBadge" id="navAnnouncementBadge">0</span></a><button class="menuBtn" id="menuToggleBtn" type="button"><span class="menuBtnText">Menu</span><img alt="" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773952155/menu_q2xag6.svg"/></button><div class="menuDropdown learnerMenuUpdated" id="menuDropdown">
@@ -7734,8 +7739,8 @@ function buildAssessmentCard(q, i){
 
       <div class="assessment-actions">
         ${q._contentType === "quiz" ? `<div class="po-quiz-downloads">
-          <button type="button" class="po-quiz-download" data-po-download="questions" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Download questions (PDF)" title="${isLocked ? "Subscribe to unlock downloads" : "Download questions (PDF)"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Questions</button>
-          <button type="button" class="po-quiz-download" data-po-download="memo" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Download memo (PDF)" title="${isLocked ? "Subscribe to unlock downloads" : "Download memo (PDF)"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Memo</button>
+          <button type="button" class="po-quiz-download" data-po-download="questions" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Preview questions" title="${isLocked ? "Subscribe to unlock downloads" : "Preview questions"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Questions</button>
+          <button type="button" class="po-quiz-download" data-po-download="memo" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Preview memo" title="${isLocked ? "Subscribe to unlock downloads" : "Preview memo"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Memo</button>
         </div>` : ""}
         ${
           isLocked
@@ -9192,6 +9197,27 @@ window.poShowSuccess = function(title, message) {
   // PDF generation and access checks are performed by the authenticated backend.
   const panel = document.getElementById('quizzesPanel');
   if (!panel) return;
+  function showPreview(html, kind, code) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'po-document-preview';
+    const toolbar = document.createElement('div'); toolbar.className = 'po-document-toolbar';
+    const title = document.createElement('strong'); title.textContent = `${code || 'Practice Online'} · ${kind === 'memo' ? 'Memo' : 'Questions'}`;
+    const actions = document.createElement('div'); actions.className = 'po-document-actions';
+    const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save as PDF'; save.disabled = true;
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close';
+    const frame = document.createElement('iframe'); frame.title = 'Assessment document preview';
+    frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+    frame.referrerPolicy = 'no-referrer';
+    frame.addEventListener('load', async () => {
+      try { await frame.contentDocument.fonts.ready; await Promise.all([...frame.contentDocument.images].map(img => img.decode())); save.disabled = false; }
+      catch { title.textContent += ' · Preview could not fully load'; }
+    });
+    save.addEventListener('click', () => { frame.contentWindow.focus(); frame.contentWindow.print(); });
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => { frame.srcdoc = ''; dialog.remove(); }, {once:true});
+    actions.append(save, close); toolbar.append(title, actions); dialog.append(toolbar, frame);
+    frame.srcdoc = html; document.body.append(dialog); dialog.showModal();
+  }
   panel.addEventListener('click', async event => {
     const button = event.target.closest('button[data-po-download]');
     if (!button || button.disabled) return;
@@ -9209,28 +9235,23 @@ window.poShowSuccess = function(title, message) {
     const buttons = [...card.querySelectorAll('button[data-po-download]')];
     if (buttons.some(b => b.disabled)) return;
     buttons.forEach(b => b.disabled = true);
-    message(kind === 'memo' ? 'Preparing memo…' : 'Preparing questions…');
+    message(kind === 'memo' ? 'Opening memo…' : 'Opening questions…');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45000);
     try {
-      const response = await fetch(`${window.API || 'https://api.practiceonline.co.za'}/api/quizzes/${button.dataset.poQuizId}/download/${kind}`, {
+      const response = await fetch(`${window.API || 'https://api.practiceonline.co.za'}/api/quizzes/${button.dataset.poQuizId}/download/${kind}?format=preview`, {
         method: 'GET', cache: 'no-store', signal: controller.signal,
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf' }
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
       });
       if (response.status === 404 || response.status === 405 || response.status === 501) throw Error('This PDF is not available yet.');
       if (response.status === 401) throw Error('Please sign in again to download.');
       if (response.status === 403) throw Error('You do not have access to this download.');
-      if (!response.ok) throw Error('Unable to prepare the PDF. Please try again.');
-      const pdf = await response.blob();
-      if (!pdf.type.toLowerCase().includes('application/pdf') || await pdf.slice(0, 5).text() !== '%PDF-') throw Error('This PDF is not available yet.');
+      if (!response.ok) throw Error('Unable to open the preview. Please try again.');
+      const data = await response.json();
+      if (typeof data.html !== 'string' || !data.html.startsWith('<!doctype html>')) throw Error('This preview is not available yet.');
       if (!card.isConnected || localStorage.getItem('token') !== token) return;
-      const file = URL.createObjectURL(pdf);
-      const link = document.createElement('a');
-      link.href = file;
-      link.download = `${(button.dataset.poCode || 'Practice-Online').replace(/[^a-zA-Z0-9_-]/g, '-')}-${kind}.pdf`;
-      document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(file), 30000);
-      message('PDF ready. Download started.');
+      showPreview(data.html, kind, button.dataset.poCode);
+      message('');
     } catch (error) {
       message(error.name === 'AbortError' ? 'The download took too long. Please try again.' : error.message, true);
     } finally {
