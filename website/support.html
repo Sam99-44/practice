@@ -3,7 +3,16 @@
 
 
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maths Support | Practice Online</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<html lang="en"><head>
+<style id="po-first-paint-guard">
+html.po-first-paint {background:#fff!important;}
+html.po-first-paint body {opacity:0!important;pointer-events:none!important;transition:none!important;}
+html.po-first-paint::after {content:"";position:fixed;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px dotted #3563a6;border-radius:50%;box-sizing:border-box;animation:poFirstPaintSpin 1s linear infinite;z-index:2147483647;pointer-events:none;}
+@keyframes poFirstPaintSpin {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){html.po-first-paint::after{animation:none;}}
+</style>
+<script id="po-first-paint-start">document.documentElement.classList.add('po-first-paint');</script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maths Support | Practice Online</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --nav:#1b1648;
@@ -1027,7 +1036,25 @@ html body .results-main .support-form label{margin:16px 0 6px!important;}
 html body .results-main .support-form :is(input,select,textarea){border:1px solid #d5dbe3!important;border-radius:4px!important;}
 </style>
 
-<script>if(!localStorage.getItem("token")) location.href="login.html";</script></head><body>
+<script>if(!localStorage.getItem("token")) location.href="login.html";</script>
+<style id="po-single-focus-border">
+html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
+html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
+html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
+html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
+html body #practice #typedAnswerRow #learner:focus,
+html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
+ outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
+}
+</style>
+<style id="po-sidebar-contained-navigation">
+html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
+html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
+html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
+html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
+html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
+</style>
+</head><body>
 <header class="topbar">
   <div class="topbar-inner">
     <div class="accountLeft">
@@ -1399,22 +1426,20 @@ loadTopbarProfile();
 loadTopbarAnnouncementCount();
 syncNewAccountOptions();
 updateRequestTypeUI();
-</script></body>
-<style id="po-single-focus-border">
-html body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]),select,textarea):is(:focus,:focus-visible),
-html body .content-area :is(input,select,textarea):is(:focus,:focus-visible),
-html body .content-area #supportPanel :is(input,select,textarea):is(:focus,:focus-visible),
-html body #quizzesPanel .control-field :is(input,select):is(:focus,:focus-visible),
-html body #practice #typedAnswerRow #learner:focus,
-html body #poDetailsDialog :is(input,select,textarea):is(:focus,:focus-visible){
- outline:none!important;outline-offset:0!important;box-shadow:none!important;border-color:#3563a6!important;
-}
-</style>
+</script>
+<script id="po-first-paint-finish">
+(function(){
+ const root=document.documentElement;
+ const domReady=new Promise(resolve=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',resolve,{once:true});else resolve();});
+ const fontsReady=document.fonts?Promise.race([document.fonts.load('500 13px Inter').catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1500))]):Promise.resolve();
+ const routeReady=new Promise(resolve=>{
+   if(!root.classList.contains('po-route-starting')){resolve();return;}
+   const observer=new MutationObserver(()=>{if(!root.classList.contains('po-route-starting')){observer.disconnect();resolve();}});
+   observer.observe(root,{attributes:true,attributeFilter:['class']});
+ });
+ Promise.all([domReady,fontsReady,routeReady]).then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('po-first-paint'))));
+})();
+</script>
+</body>
+
 </html>
-<style id="po-sidebar-contained-navigation">
-html body .sidebar :is(.po-nav-children,.nav-children)[hidden],html body .po-attempt-sidebar .po-aside-children[hidden]{display:none!important;}
-html body .sidebar :is(.po-nav-row,.nav-row),html body .po-attempt-sidebar .po-aside-heading{position:relative!important;}
-html body .sidebar :is(.po-nav-row,.nav-row)>:is(a,button):has(>svg.po-direct-triangle),html body .po-attempt-sidebar .po-aside-heading>a:has(>svg.po-attempt-direct){position:relative!important;padding-right:30px!important;}
-html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct),html body .po-attempt-sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.po-attempt-direct){display:none!important;}
-html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
-</style>
