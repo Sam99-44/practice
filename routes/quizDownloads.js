@@ -1,3 +1,10 @@
+
+
+
+
+// routes/quizDownloads.js
+// Authenticated, on-demand question paper and memorandum PDFs.
+// This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -333,7 +340,7 @@ const PRINT_CSS = `
 body{isolation:isolate;font-family:"Inter",sans-serif;font-size:13px;font-weight:400;color:#111827;line-height:1.5;letter-spacing:normal;word-spacing:normal;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 button,input,select,textarea{font-family:inherit}
 h1{font-size:20px;font-weight:700}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
-@page{size:A4;margin:0}
+@page{size:auto;margin:0}
 .watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-36deg);z-index:-1;pointer-events:none;opacity:.10;white-space:nowrap;width:auto!important;max-width:none;font-family:"Inter",sans-serif;font-weight:400;font-size:clamp(24px,6.4vw,48px);line-height:1.2;color:#414141}.watermark-practice{color:#b9a366}.watermark-online{color:#414141}@media print{.watermark{font-size:48px}}.brand-logo{display:block;width:165px;max-width:100%;height:auto}
 .brand{display:flex;justify-content:space-between;align-items:flex-end;padding:0 0 10pt;border-bottom:1.6pt solid #1b1648;margin:0 0 17pt}
 .brand-name{font-size:20px;line-height:1.5;font-weight:600;color:#1b1648;letter-spacing:normal}.tagline{font-size:9pt;color:#475569;margin-top:3pt}
@@ -358,7 +365,7 @@ mjx-container[jax="SVG"] g[data-mml-node="mtable"] > g > svg{overflow:visible}
 .assessment-cover{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;background:#f8f3e7;color:#111827;border:0;padding:16mm 14mm 14mm;width:210mm;min-height:297mm;height:297mm;aspect-ratio:auto;overflow:hidden;isolation:isolate;break-inside:avoid-page;page-break-inside:avoid;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cover-logo{width:165px;max-width:60%;height:auto;align-self:flex-end;margin-bottom:0}.cover-kicker{font-size:13px;letter-spacing:.11em;font-weight:600;color:#b45432;text-transform:uppercase;margin-bottom:10mm}.assessment-cover .cover-title{font-size:clamp(24px,6vw,var(--cover-title-size,58px));line-height:1.06;letter-spacing:-.03em;font-weight:700;color:#000000;margin:0 0 10mm;overflow-wrap:anywhere;white-space:normal;max-width:100%}.cover-grade{font-size:25px;font-weight:600;color:#475569;margin-bottom:4mm}.cover-kind{font-size:19px;color:#475569;margin-top:0}.cover-art{width:100%;max-width:none;flex:1 1 auto;min-height:0;display:block;margin:16mm auto 10mm;object-fit:contain;object-position:center bottom}.cover-footer{position:absolute;bottom:10mm;left:14mm;right:14mm;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;color:#000000}.cover-code{color:#000000;font-size:16px;font-weight:600;line-height:1.35;white-space:nowrap}.cover-site{text-align:right;color:#000000;font-size:16px;font-weight:600;line-height:1.35;white-space:nowrap}.cover-mask{position:absolute;inset:0;background:#f8f3e7;z-index:-1}
 @media screen{body{background:#fff}.assessment-cover{margin:0 0 24px;width:100%;max-width:none;min-height:0;height:auto;aspect-ratio:210/297;padding:7.6% 6.7% 6.7%;box-shadow:none}.cover-art{margin:8% auto 5%;flex:1 1 0;min-height:0}.cover-footer{left:6.7%;right:6.7%;bottom:3.4%}}
-@media print{html,body{width:100%;max-width:none;height:auto;margin:0!important;padding:0!important;background:#fff}.assessment-cover{width:100%;max-width:none;height:296.8mm;min-height:0;aspect-ratio:auto;margin:0;padding:16mm 14mm 14mm;border:0;box-shadow:none;page:auto}.assessment-cover .cover-title{font-size:var(--cover-title-size,58px)}.cover-kicker{font-size:13px}.cover-grade{font-size:25px}.cover-kind{font-size:19px}.cover-art{margin:16mm auto 10mm;width:100%}.cover-footer{left:14mm;right:14mm;bottom:10mm}.cover-mask{print-color-adjust:exact}.assessment-content{width:100%;padding:16mm 17mm 17mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}}
+@media print{html,body{width:100%;max-width:none;height:auto;margin:0!important;padding:0!important;background:#fff}.assessment-cover{width:100%;max-width:none;height:100vh;min-height:0;aspect-ratio:auto;margin:0;padding:16mm 14mm 14mm;border:0;box-shadow:none;page:auto}.assessment-cover .cover-title{font-size:var(--cover-title-size,58px)}.cover-kicker{font-size:13px}.cover-grade{font-size:25px}.cover-kind{font-size:19px}.cover-art{margin:16mm auto 10mm;width:100%}.cover-footer{left:14mm;right:14mm;bottom:10mm}.cover-mask{print-color-adjust:exact}.assessment-content{width:100%;padding:16mm 17mm 17mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}}
 
 .end-paper{text-align:center;font-size:9pt;letter-spacing:.08em;font-weight:600;color:#000000;border-top:1px solid #000000;padding-top:8pt;margin:12pt 0 0;break-inside:avoid-page}
 `;
