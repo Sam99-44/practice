@@ -1,10 +1,3 @@
-
-
-
-
-// routes/quizDownloads.js
-// Authenticated, on-demand question paper and memorandum PDFs.
-// This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -341,9 +334,9 @@ body{isolation:isolate;font-family:"Inter",sans-serif;font-size:13px;font-weight
 button,input,select,textarea{font-family:inherit}
 h1{font-size:20px;font-weight:700}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
 @page{size:auto;margin:0}
-/* Two text watermarks per content page, repeated by the browser in print. */
+/* Three text watermarks per content page, repeated by the browser in print. */
 .watermark.watermark-pair{position:fixed;inset:0;transform:none;z-index:-1;pointer-events:none;opacity:.12;width:100%!important;height:100%;max-width:none;overflow:hidden;font-family:"Inter",sans-serif;font-weight:400;font-size:clamp(22px,5vw,39px);line-height:1.2;color:#414141}
-.watermark-line{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-36deg);white-space:nowrap;display:block}.watermark-line-top{top:26%}.watermark-line-bottom{top:74%}.watermark-practice{color:#b9a366}.watermark-online{color:#414141}
+.watermark-line{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-36deg);white-space:nowrap;display:block}.watermark-line-top{top:22%}.watermark-line-middle{top:50%}.watermark-line-bottom{top:78%}.watermark-practice{color:#b9a366}.watermark-online{color:#414141}
 @media screen{.po-paper-sheet > .watermark.watermark-pair{position:absolute!important;inset:0!important;transform:none!important;width:100%!important;height:100%!important;z-index:0!important;font-size:39px!important}}
 @media print{.watermark.watermark-pair{font-size:39px}}
 .brand-logo{display:block;width:165px;max-width:100%;height:auto}
@@ -426,7 +419,7 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title" style="--cover-title-size:${coverTitleSize}px">${escapeHtml(title)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><span class="cover-site">practiceonline.co.za</span></div></section>`;
   const html = `<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` +
     `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}</style></head><body>` +
-    `${cover}<div class="watermark watermark-pair" aria-hidden="true"><span class="watermark-line watermark-line-top"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-bottom"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span></div><main class="assessment-content">` +
+    `${cover}<div class="watermark watermark-pair" aria-hidden="true"><span class="watermark-line watermark-line-top"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-middle"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-bottom"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span></div><main class="assessment-content">` +
     (instructions ? `<section class="instructions"><h2>Instructions</h2>${rich(instructions)}</section>` : '') +
     sections.join('') + `<div class="end-paper">END OF ${memo ? 'MEMORANDUM' : 'QUESTION PAPER'}</div></main></body></html>`;
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw fail(422, 'This assessment is too large to print.');
