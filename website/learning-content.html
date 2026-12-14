@@ -6758,6 +6758,34 @@ html body .content-area > .portal-panel:not(.active) .portal-new-loader-ring spa
 .po-document-preview{width:min(900px,96vw);height:94dvh;max-height:94dvh;padding:0;border:1px solid #d5deeb;border-radius:8px;color:#111827;background:white;font:400 13px/1.5 Inter,sans-serif;overflow:hidden}
 .po-document-preview[open]{display:flex;flex-direction:column}.po-document-preview::backdrop{background:rgba(17,24,39,.45)}
 .po-document-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #d5deeb}.po-document-toolbar strong{font-weight:600}.po-document-actions{display:flex;gap:8px}.po-document-actions button{font:500 12px/1.5 Inter,sans-serif;padding:6px 12px;border:1px solid #d5deeb;border-radius:4px;background:white;color:#1b1648;cursor:pointer}.po-document-actions button:first-child{background:#1b1648;color:white}.po-document-actions button:disabled{opacity:.5;cursor:default}.po-document-preview iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}
+.po-document-export-status{padding:7px 14px;border-bottom:1px solid #e5e7eb;font:400 12px/1.5 Inter,sans-serif;color:#475569;background:#fff}.po-document-export-status.is-error{color:#a12727}.po-document-export-status[hidden],.po-document-actions button[hidden]{display:none!important}
+</style>
+<style id="po-professional-action-buttons">
+/* Shared compact action treatment. Navigation and icon-only controls are excluded. */
+html body :is(.po-account-dialog button,.po-document-actions button,#portalSupportSubmit,#poUpdateDetails,.activeQuizGuardActions button,#resultsPanel .result-action-btn,#quizzesPanel .po-quiz-download),
+html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn {
+ box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+ height:32px!important;min-height:32px!important;max-height:none!important;width:auto!important;min-width:0!important;max-width:100%!important;
+ padding:0 12px!important;font:500 13px/1.2 Inter,Arial,sans-serif!important;letter-spacing:normal!important;word-spacing:normal!important;
+ border:1px solid var(--po-action-border,#1b1648)!important;border-radius:4px!important;
+ background:var(--po-action-bg,#1b1648)!important;color:var(--po-action-text,#fff)!important;
+ box-shadow:none!important;text-decoration:none!important;transform:none!important;white-space:nowrap!important;cursor:pointer;
+ transition:background-color .12s,border-color .12s!important;
+}
+html body :is(.po-account-dialog button,.po-document-actions button,#portalSupportSubmit,#poUpdateDetails,.activeQuizGuardActions button,#resultsPanel .result-action-btn,#quizzesPanel .po-quiz-download):hover:not(:disabled),
+html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn:hover:not(:disabled){background:var(--po-action-hover,#2b2465)!important;border-color:var(--po-action-hover-border,var(--po-action-border,#1b1648))!important;transform:none!important;box-shadow:none!important;}
+html body :is(.po-account-dialog button,.po-document-actions button,#portalSupportSubmit,#poUpdateDetails,.activeQuizGuardActions button,#resultsPanel .result-action-btn,#quizzesPanel .po-quiz-download):disabled,
+html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn:disabled{opacity:.5!important;cursor:not-allowed!important;}
+html body :is(.po-account-dialog button,.po-document-actions button,#portalSupportSubmit,#poUpdateDetails,.activeQuizGuardActions button,#resultsPanel .result-action-btn,#quizzesPanel .po-quiz-download):focus-visible,
+html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn:focus-visible{outline:2px solid #3563a6!important;outline-offset:2px!important;}
+html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn:not(.locked-btn){--po-action-bg:#399b50;--po-action-border:#399b50;--po-action-hover:#2c8040;}
+html body :is(#poUpdateDetails,.assessment-btn.locked-btn){--po-action-bg:#3563a6;--po-action-border:#3563a6;--po-action-hover:#294f87;}
+html body :is(.po-dialog-danger,.activeQuizGuardExit,.activeQuizGuardConfirmExit){--po-action-bg:#c62828;--po-action-border:#c62828;--po-action-hover:#a91f1f;}
+html body :is(.po-account-dialog button:not(.po-dialog-primary):not(.po-dialog-danger),.po-document-actions button:last-child,.activeQuizGuardStay,.activeQuizGuardCancelExit,#quizzesPanel .po-quiz-download,#resultsPanel .result-action-btn){--po-action-bg:#fff;--po-action-border:#cbd5e1;--po-action-text:#1b1648;--po-action-hover:#f1f4f8;--po-action-hover-border:#9aa8bb;}
+html body :is(.po-account-dialog .po-dialog-buttons,.po-document-actions,.activeQuizGuardActions){display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:wrap!important;gap:8px!important;}
+html body :is(.po-account-dialog .po-dialog-buttons,.po-document-actions) > button{min-width:84px!important;}
+html body :is(.po-quiz-download,.result-action-btn) :is(img,svg){width:16px!important;height:16px!important;flex:none!important;}
+@media(max-width:480px){html body #quizzesPanel .po-quiz-download{padding:0 8px!important;gap:5px!important;}html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn{padding:0 10px!important;}}
 </style>
 </head>
 <body>
@@ -8924,8 +8952,8 @@ if(portalResultsListEl){
           </div>
           <div class="activeQuizGuardActions">
             <button class="activeQuizGuardReturn" id="activeQuizGuardReturn" type="button" aria-label="Return to current quiz" title="Return to current quiz">Active Quiz</button>
-            <button class="activeQuizGuardStay" id="activeQuizGuardStay" type="button" aria-label="Stay on this page" title="Stay on this page">Stay</button>
             <button class="activeQuizGuardExit" id="activeQuizGuardExit" type="button" aria-label="Exit current quiz and start selected quiz" title="Exit current quiz and start selected quiz">New Quiz</button>
+            <button class="activeQuizGuardStay" id="activeQuizGuardStay" type="button" aria-label="Stay on this page" title="Stay on this page">Stay</button>
           </div>
         </div>
       </div>
@@ -9111,7 +9139,7 @@ if(portalResultsListEl){
 <script id="po-home-actions">(function(){const name=document.getElementById('accountName');const welcome=document.getElementById('poHomeWelcome');function greet(){const value=name.textContent.trim();if(value&&!/^(loading|could not|[-])/i.test(value))welcome.textContent='Welcome to Practice Online, '+value.split(/\s+/)[0]+'!';}if(name&&welcome){greet();new MutationObserver(greet).observe(name,{childList:true,characterData:true,subtree:true});}document.querySelectorAll('[data-home-target]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.homeTarget==='pricing'){window.location.href='pricing.html';return;}const target=document.querySelector('[data-portal-tab="'+button.dataset.homeTarget+'"]');if(target){target.click();window.scrollTo(0,0);}}));})();</script>
 
 <script>(function(){const b=document.querySelector('.po-cancel-toggle'),n=document.getElementById('po-billing-links');b.addEventListener('click',()=>{const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));n.hidden=!open;});})();</script>
-<dialog class="po-account-dialog" id="poUsernameDialog" aria-labelledby="poUsernameTitle"><form method="dialog"><h2 id="poUsernameTitle">Edit username</h2><label for="poNewUsername">New username</label><input id="poNewUsername" autocomplete="off" maxlength="64"/><p class="po-integration-note">Username changes are not available yet. Secure account updates must be enabled first.</p><div class="po-dialog-buttons"><button value="cancel">Cancel</button><button type="button" class="po-dialog-primary" disabled>Save changes</button></div></form></dialog>
+<dialog class="po-account-dialog" id="poUsernameDialog" aria-labelledby="poUsernameTitle"><form method="dialog"><h2 id="poUsernameTitle">Edit username</h2><label for="poNewUsername">New username</label><input id="poNewUsername" autocomplete="off" maxlength="64"/><p class="po-integration-note">Username changes are not available yet. Secure account updates must be enabled first.</p><div class="po-dialog-buttons"><button type="button" class="po-dialog-primary" disabled>Save changes</button><button value="cancel">Cancel</button></div></form></dialog>
 <dialog class="po-account-dialog" id="poDeleteDialog" aria-labelledby="poDeleteTitle">
 <form id="poDeleteForm">
 <h2 id="poDeleteTitle">Delete account</h2>
@@ -9120,7 +9148,7 @@ if(portalResultsListEl){
 <button type="button" class="po-dialog-primary" id="poSendDeletionCode">Send verification code</button>
 <div id="poDeletionVerification" hidden><label for="poDeletionCode">Verification code</label><input id="poDeletionCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required disabled placeholder="Enter the 6-digit code"><p class="po-deletion-help">Your code is valid for 10 minutes.</p></div>
 <p id="poDeletionStatus" role="status" aria-live="polite"></p>
-<div class="po-dialog-buttons"><button type="button" id="poKeepAccount">Keep account</button><button type="submit" id="poConfirmDeletion" class="po-dialog-danger" disabled>Delete account</button></div>
+<div class="po-dialog-buttons"><button type="submit" id="poConfirmDeletion" class="po-dialog-danger" disabled>Delete account</button><button type="button" id="poKeepAccount">Keep account</button></div>
 </form></dialog>
 <dialog class="po-account-dialog" id="poDeletedSuccess" aria-labelledby="poDeletedTitle"><form method="dialog"><div class="po-deleted-content"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#16845b" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2 id="poDeletedTitle">Account deleted successfully</h2><p>Your account has been deleted. A confirmation email will be sent to you.</p><button class="po-dialog-primary" value="ok">OK</button></div></form></dialog>
 <script>(()=>{
@@ -9138,7 +9166,7 @@ success.addEventListener('close',()=>{if(deleted)location.replace('login.html');
 
 <script id="po-account-position-sync">(()=>{const label=document.querySelector('[data-po-account-label]');const source=document.getElementById('accountName')||document.getElementById('topAccountName');if(!label||!source)return;function sync(){const n=source.textContent.trim();label.textContent=n&&!/^(loading[.\s…]*|practice online)$/i.test(n)?n:'My account';label.title=label.textContent;}sync();new MutationObserver(sync).observe(source,{childList:true,characterData:true,subtree:true});})();</script>
 
-<dialog id="poDetailsDialog" class="po-account-dialog" aria-labelledby="poDetailsTitle"><form id="poDetailsForm"><h2 id="poDetailsTitle">Update my details</h2><p class="po-details-help">Update your personal and school information. Your first name, surname, grade, email and learner number cannot be changed here. Contact Support if these need updating.</p><div id="poDetailsFields" class="po-details-fields"></div><p id="poDetailsStatus" role="status" aria-live="polite"></p><div class="po-dialog-buttons"><button type="button" id="poDetailsCancel">Cancel</button><button type="submit" class="po-dialog-primary" id="poDetailsSave" disabled>Save changes</button></div></form></dialog><dialog id="poDetailsSuccess" class="po-account-dialog" aria-labelledby="poDetailsSuccessTitle">
+<dialog id="poDetailsDialog" class="po-account-dialog" aria-labelledby="poDetailsTitle"><form id="poDetailsForm"><h2 id="poDetailsTitle">Update my details</h2><p class="po-details-help">Update your personal and school information. Your first name, surname, grade, email and learner number cannot be changed here. Contact Support if these need updating.</p><div id="poDetailsFields" class="po-details-fields"></div><p id="poDetailsStatus" role="status" aria-live="polite"></p><div class="po-dialog-buttons"><button type="submit" class="po-dialog-primary" id="poDetailsSave" disabled>Save changes</button><button type="button" id="poDetailsCancel">Cancel</button></div></form></dialog><dialog id="poDetailsSuccess" class="po-account-dialog" aria-labelledby="poDetailsSuccessTitle">
 <form method="dialog" class="po-success-content">
 <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="#16845b" stroke-width="2"/><path d="m14 24 7 7 14-15" stroke="#16845b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <h2 id="poDetailsSuccessTitle">Details updated successfully</h2>
@@ -9194,28 +9222,365 @@ window.poShowSuccess = function(title, message) {
 </script>
 <script id="po-quiz-pdf-downloads">
 (() => {
-  // PDF generation and access checks are performed by the authenticated backend.
+  // The backend checks access and prepares the document; the browser exports it directly.
   const panel = document.getElementById('quizzesPanel');
   if (!panel) return;
+  // Screen-only paper view. Keep the original document intact for browser printing.
+  function paginatePreview(frame) {
+    const doc = frame.contentDocument;
+    const cover = doc.querySelector('.assessment-cover');
+    const content = doc.querySelector('main.assessment-content');
+    if (!cover || !content) return () => {};
+    const style = doc.createElement('style');
+    style.textContent = `
+      @media print { .po-paper-preview { display:none!important } }
+      @media screen {
+        html,body { background:#e5e7eb!important; width:100%!important; max-width:none!important; }
+        body.po-paged-ready > .assessment-cover, body.po-paged-ready > .assessment-content,
+        body.po-paged-ready > .watermark { display:none!important; }
+        .po-paper-preview { padding:16px 0; width:100%; overflow:hidden; }
+        .po-paper-stack { width:210mm; margin:0 auto; }
+        .po-paper-stack > .assessment-cover, .po-paper-sheet {
+          position:relative; width:210mm!important; max-width:none!important;
+          height:297mm; min-height:297mm; margin:0 0 12px!important;
+          box-shadow:0 1px 5px #0003!important; border:0!important;
+          box-sizing:border-box; overflow:hidden; isolation:isolate;
+        }
+        .po-paper-stack > .assessment-cover { padding:16mm 14mm 14mm!important; aspect-ratio:auto!important; }
+        .po-paper-stack .cover-title { font-size:var(--cover-title-size,58px)!important; }
+        .po-paper-stack .cover-art { margin:16mm auto 10mm!important; flex:1 1 auto; min-height:0; }
+        .po-paper-stack .cover-footer { left:14mm!important; right:14mm!important; bottom:10mm!important; }
+        .po-paper-sheet { background:white; padding:16mm 17mm 17mm; height:auto; }
+        .po-paper-sheet .po-sheet-content { position:relative; z-index:1; display:flow-root; }
+        .po-paper-stack .options { grid-template-columns:repeat(2,minmax(0,1fr)); margin-left:22pt; }
+        .po-paper-stack .watermark.watermark-pair { inset:0!important; top:0!important; left:0!important; width:100%!important; height:100%!important; transform:none!important; font-size:39px!important; }
+        .po-paper-sheet > .watermark { position:absolute!important; top:50%!important; left:50%!important; z-index:0!important; font-size:48px!important; }
+      }`;
+    doc.head.append(style);
+    const preview = doc.createElement('div'); preview.className = 'po-paper-preview';
+    const stack = doc.createElement('div'); stack.className = 'po-paper-stack';
+    preview.append(stack); doc.body.append(preview);
+    stack.append(cover.cloneNode(true));
+    const watermark = doc.querySelector('body > .watermark');
+    let sheet, inner;
+    function nextSheet() {
+      sheet = doc.createElement('section'); sheet.className = 'po-paper-sheet';
+      if (watermark) sheet.append(watermark.cloneNode(true));
+      inner = doc.createElement('div'); inner.className = 'po-sheet-content';
+      sheet.append(inner); stack.append(sheet);
+    }
+    nextSheet();
+    const maxHeight = (297 - 16 - 17) * 96 / 25.4;
+    for (const original of content.children) {
+      const clone = original.cloneNode(true);
+      const hadContent = inner.childElementCount > 0;
+      inner.append(clone);
+      if (hadContent && inner.getBoundingClientRect().height > maxHeight) {
+        clone.remove(); nextSheet(); inner.append(clone);
+      }
+    }
+    // Long individual solutions may occupy a taller screen sheet rather than be clipped.
+    doc.body.classList.add('po-paged-ready');
+    function fit() {
+      const available = Math.max(100, doc.documentElement.clientWidth - 24);
+      stack.style.zoom = String(Math.min(1, available / (210 * 96 / 25.4)));
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(doc.documentElement);
+    return () => observer.disconnect();
+  }
+  // Export the same A4 preview pages in the learner's browser. No server browser,
+  // third-party script download or print dialog is required. The content is captured
+  // at 240 dpi; the three watermarks are written separately as actual PDF text.
+  const PDF_PX_PER_MM = 96 / 25.4;
+  const PDF_W = 210 * PDF_PX_PER_MM, PDF_H = 297 * PDF_PX_PER_MM;
+  const PDF_PT_W = 210 * 72 / 25.4, PDF_PT_H = 297 * 72 / 25.4;
+  const PDF_TOP = 16 * PDF_PX_PER_MM, PDF_BOTTOM = 17 * PDF_PX_PER_MM;
+  const PDF_SIDE = 17 * PDF_PX_PER_MM;
+  const PDF_CONTENT_H = PDF_H - PDF_TOP - PDF_BOTTOM;
+  const PDF_SCALE = 2.5;
+  const pdfEncoder = new TextEncoder();
+  const pdfNum = n => Number(n.toFixed(5)).toString();
+  const pdfBytes = value => typeof value === 'string' ? pdfEncoder.encode(value) : value;
+  const checkCancelled = signal => { if (signal.aborted) throw new DOMException('Download cancelled.', 'AbortError'); };
+  const nextPaint = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  // Keep the entire question whenever possible. If a detailed solution is longer
+  // than an A4 sheet, find real blank gaps between its rendered lines or diagrams.
+  // Never slice through a formula, image, table row, option or answer line.
+  function splitPdfSheet(inner) {
+    const box = inner.getBoundingClientRect();
+    const height = Math.max(box.height, inner.scrollHeight);
+    if (height <= PDF_CONTENT_H + 0.25) return [{start:0, end:Math.min(height, PDF_CONTENT_H), scale:1}];
+    const intervals = [];
+    function addRect(rect, padding = 0.45) {
+      if (rect.height > 0.05 && rect.width > 0.05) {
+        const start = Math.max(0, rect.top - box.top - padding);
+        const end = Math.min(height, rect.bottom - box.top + padding);
+        if (end > start) intervals.push([start,end]);
+      }
+    }
+    const doc = inner.ownerDocument;
+    const walker = doc.createTreeWalker(inner, 4); // NodeFilter.SHOW_TEXT
+    const range = doc.createRange();
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.nodeValue.trim() || node.parentElement.closest('svg, mjx-container')) continue;
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) addRect(rect);
+    }
+    for (const node of inner.querySelectorAll('mjx-container, svg, img, figure, tr, .question-heading, .option, .typed-field, .answer-line, .fill-blank, .end-paper')) {
+      if (node.closest('svg') && node.tagName.toLowerCase() !== 'svg') continue;
+      addRect(node.getBoundingClientRect(), 1);
+    }
+    intervals.sort((a,b) => a[0]-b[0]);
+    const occupied = [];
+    for (const interval of intervals) {
+      const last = occupied[occupied.length-1];
+      if (last && interval[0] <= last[1] + .1) last[1] = Math.max(last[1],interval[1]);
+      else occupied.push(interval.slice());
+    }
+    const slices = [];
+    let start = 0;
+    while (start < height - .1) {
+      const limit = Math.min(height,start+PDF_CONTENT_H);
+      if (limit >= height - .1) { slices.push({start,end:height,scale:1}); break; }
+      const crossing = occupied.find(([a,b]) => a < limit && b > limit);
+      if (!crossing) { slices.push({start,end:limit,scale:1}); start=limit; continue; }
+      const safe = crossing[0];
+      if (safe > start + 1) {
+        slices.push({start,end:safe,scale:1}); start=safe; continue;
+      }
+      // A single unusually large indivisible element: fit it on one page instead
+      // of cropping it. Only this slice is reduced; surrounding pages stay A4.
+      const end = crossing[1];
+      if (end <= start+.1) throw Error('A page could not be separated safely.');
+      slices.push({start,end,scale:Math.min(1,PDF_CONTENT_H/(end-start))}); start=end;
+    }
+    return slices;
+  }
+  function makePdfPlan(frame) {
+    const doc = frame.contentDocument;
+    const stack = doc.querySelector('.po-paper-stack');
+    if (!stack || !doc.body.classList.contains('po-paged-ready')) throw Error('The preview is not ready yet.');
+    const originalZoom = stack.style.zoom;
+    const sheets = [];
+    const css = [...doc.head.querySelectorAll('style')].map(style => style.textContent).join('\n');
+    // Measure using the real paper size rather than the responsive preview zoom.
+    try {
+      stack.style.zoom = '1';
+      const cover = stack.querySelector(':scope > .assessment-cover');
+      if (!cover) throw Error('The cover page is missing.');
+      sheets.push({cover:true,node:cover.cloneNode(true)});
+      for (const sheet of stack.querySelectorAll(':scope > .po-paper-sheet')) {
+        const inner = sheet.querySelector('.po-sheet-content');
+        if (!inner || !inner.children.length) continue;
+        const node = inner.cloneNode(true);
+        for (const slice of splitPdfSheet(inner)) sheets.push({cover:false,node,...slice});
+      }
+    } finally { stack.style.zoom = originalZoom; }
+    if (sheets.length < 2) throw Error('The document has no question pages.');
+    if (sheets.length > 200) throw Error('This document is too long for direct download. Use Print PDF instead.');
+    return {doc,css,sheets};
+  }
+
+  // The backend already embeds its fonts, mathematical SVGs and question images.
+  // SVG foreignObject lets the browser paint the formatted HTML without calling
+  // print() or loading assessment HTML as executable code.
+  async function capturePdfSheet(plan, sheet, signal) {
+    checkCancelled(signal);
+    const doc = plan.doc;
+    const root = doc.createElement('div'); root.className = 'po-export-root';
+    root.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
+    const style = doc.createElement('style');
+    style.textContent = plan.css + `
+      .po-export-root{position:relative!important;width:${PDF_W}px!important;height:${PDF_H}px!important;box-sizing:border-box!important;margin:0!important;padding:0!important;overflow:hidden!important;font-family:Inter,sans-serif;font-size:13px;font-weight:400;color:#111827;line-height:1.5;letter-spacing:normal;word-spacing:normal;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact;isolation:isolate}
+      .po-export-root .po-paper-stack{width:${PDF_W}px!important;height:${PDF_H}px!important;margin:0!important;padding:0!important;zoom:1!important;box-shadow:none!important;background:transparent!important;overflow:hidden!important}
+      .po-export-root .assessment-cover{width:${PDF_W}px!important;height:${PDF_H}px!important;min-height:${PDF_H}px!important;max-width:none!important;margin:0!important;padding:16mm 14mm 14mm!important;aspect-ratio:auto!important;border:0!important;box-shadow:none!important;overflow:hidden!important}
+      .po-export-root .cover-title{font-size:var(--cover-title-size,58px)!important}
+      .po-export-root .cover-art{margin:16mm auto 10mm!important;flex:1 1 auto;min-height:0;max-width:100%}
+      .po-export-root .cover-footer{left:14mm!important;right:14mm!important;bottom:10mm!important}
+      .po-export-root .po-sheet-content{position:relative;display:flow-root;z-index:auto;width:${PDF_W-2*PDF_SIDE}px!important;max-width:none!important;margin:0!important;padding:0!important;background:transparent!important}
+      .po-export-root .options{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin-left:22pt!important}
+      .po-export-root .watermark{display:none!important}
+      .po-export-root *, .po-export-root *::before, .po-export-root *::after{animation:none!important;transition:none!important}
+    `;
+    root.append(style);
+    if (sheet.cover) {
+      root.style.background='#f8f3e7';
+      const stack=doc.createElement('div'); stack.className='po-paper-stack';
+      stack.append(sheet.node.cloneNode(true)); root.append(stack);
+    } else {
+      root.style.background='transparent';
+      const viewport=doc.createElement('div');
+      const sliceHeight=Math.min(PDF_CONTENT_H,(sheet.end-sheet.start)*sheet.scale);
+      viewport.style.cssText=`position:absolute;left:${(PDF_W-(PDF_W-2*PDF_SIDE)*sheet.scale)/2}px;top:${PDF_TOP}px;width:${(PDF_W-2*PDF_SIDE)*sheet.scale}px;height:${sliceHeight}px;overflow:hidden;background:transparent;`;
+      const scaled=doc.createElement('div');
+      scaled.style.cssText=`position:absolute;left:0;top:${-sheet.start*sheet.scale}px;width:${PDF_W-2*PDF_SIDE}px;transform-origin:top left;transform:scale(${sheet.scale});background:transparent;`;
+      scaled.append(sheet.node.cloneNode(true)); viewport.append(scaled); root.append(viewport);
+    }
+    const width=Math.round(PDF_W*PDF_SCALE),height=Math.round(PDF_H*PDF_SCALE);
+    const xml=new XMLSerializer().serializeToString(root);
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${PDF_W} ${PDF_H}" preserveAspectRatio="none"><foreignObject x="0" y="0" width="${PDF_W}" height="${PDF_H}">${xml}</foreignObject></svg>`;
+    const image=new Image();
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    // decode() also catches unsupported SVG/foreignObject image implementations.
+    let timeout;
+    try {
+      await Promise.race([image.decode(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('A page took too long to render.')),20000);})]);
+    } finally { clearTimeout(timeout); }
+    checkCancelled(signal);
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d',{alpha:true,willReadFrequently:true});
+    if (!ctx) throw Error('This browser does not support direct PDF export.');
+    try {
+      ctx.drawImage(image,0,0,width,height);
+      const rgba=ctx.getImageData(0,0,width,height).data;
+      const pixels=width*height,rgb=new Uint8Array(pixels*3),alpha=new Uint8Array(pixels);
+      let visible=0,ink=0,transparent=0;
+      for (let i=0,j=0,k=0;i<rgba.length;i+=4,j+=3,k++) {
+        const a=rgba[i+3]; alpha[k]=a;
+        rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];
+        if (a>0) visible++;
+        if (a>120 && Math.min(rgba[i],rgba[i+1],rgba[i+2])<180) ink++;
+        if (a<255) transparent++;
+      }
+      if (!visible || ink<15 || (!sheet.cover && transparent<100)) throw Error('A page could not be rendered correctly. Use Print PDF instead.');
+      // Deflate lossless RGB and, for content, a soft alpha mask. Transparent page
+      // content is placed over real vector watermark text in the exported PDF.
+      const compress=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+      const [color,mask]=await Promise.all([compress(rgb),sheet.cover?Promise.resolve(null):compress(alpha)]);
+      return {width,height,color,mask,cover:sheet.cover};
+    } finally { canvas.width=0;canvas.height=0;image.removeAttribute('src'); }
+  }
+
+  // Small PDF 1.4 writer: A4 media boxes, compressed image streams and selectable
+  // vector watermark text. Offsets are measured in bytes, not JS string length.
+  function createDirectPdfWriter(pageCount) {
+    const chunks=[pdfBytes('%PDF-1.4\n'),new Uint8Array([37,226,227,207,211,10])];
+    let offset=chunks.reduce((n,x)=>n+x.length,0);
+    const offsets=[0];
+    function append(value){const bytes=pdfBytes(value);chunks.push(bytes);offset+=bytes.length;}
+    function object(id,body,stream){
+      offsets[id]=offset;append(`${id} 0 obj\n`);
+      if(stream){append(`${body.slice(0,-2)} /Length ${stream.length} >>\nstream\n`);append(stream);append('\nendstream\nendobj\n');}
+      else append(body+'\nendobj\n');
+    }
+    const ids=Array.from({length:pageCount},(_,i)=>5+4*i);
+    object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+    object(2,`<< /Type /Pages /Count ${pageCount} /Kids [${ids.map(id=>`${id} 0 R`).join(' ')}] >>`);
+    // PDF standard sans-serif font, regular weight. Real text, not a bitmap.
+    object(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    object(4,'<< /Type /ExtGState /ca 0.12 /CA 0.12 >>');
+    const W=pdfNum(PDF_PT_W),H=pdfNum(PDF_PT_H);
+    const theta=36*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta),size=39*72/96;
+    // Standard Helvetica widths for the exact two brand strings, in font units.
+    const textWidth=(667+333+556+500+278+222+500+556+278+278+778+556+222+222+556+556+278)*size/1000;
+    function watermark() {
+      let commands='q /WmAlpha gs\n';
+      for (const fraction of [.22,.50,.78]) {
+        const x=PDF_PT_W/2-c*textWidth/2+s*size*.30;
+        const y=PDF_PT_H*(1-fraction)-s*textWidth/2-c*size*.30;
+        commands+=`BT /WmFont ${pdfNum(size)} Tf ${pdfNum(c)} ${pdfNum(s)} ${pdfNum(-s)} ${pdfNum(c)} ${pdfNum(x)} ${pdfNum(y)} Tm 0.72549 0.63922 0.4 rg (Practice ) Tj 0.2549 0.2549 0.2549 rg ([Online]) Tj ET\n`;
+      }
+      return commands+'Q\n';
+    }
+    let current=0;
+    return {
+      addPage(raster) {
+        const page=ids[current++],contents=page+1,picture=page+2,mask=page+3;
+        const {width,height,color,cover}=raster;
+        object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /PageImage ${picture} 0 R >> /Font << /WmFont 3 0 R >> /ExtGState << /WmAlpha 4 0 R >> >> /Contents ${contents} 0 R >>`);
+        const stream=pdfBytes((cover?'':watermark())+`q ${W} 0 0 ${H} 0 0 cm /PageImage Do Q\n`);
+        object(contents,'<< >>',stream);
+        object(picture,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode${raster.mask?` /SMask ${mask} 0 R`:''} >>`,color);
+        if(raster.mask)object(mask,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode >>`,raster.mask);
+        else object(mask,'null');
+        if(offset>180*1024*1024)throw Error('This PDF is too large for direct download. Use Print PDF instead.');
+      },
+      finish() {
+        if(current!==pageCount)throw Error('The PDF could not be completed.');
+        const start=offset,count=5+4*pageCount;
+        append(`xref\n0 ${count}\n0000000000 65535 f \n`);
+        for(let i=1;i<count;i++)append(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
+        append(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+        return new Blob(chunks,{type:'application/pdf'});
+      }
+    };
+  }
+  async function downloadPreviewPdf(frame,kind,code,signal,onProgress) {
+    if(typeof CompressionStream!=='function')throw Error('Direct PDF downloading is not supported by this browser. Use Print PDF instead.');
+    await frame.contentDocument.fonts.ready;
+    checkCancelled(signal);
+    const plan=makePdfPlan(frame),writer=createDirectPdfWriter(plan.sheets.length);
+    for (let i=0;i<plan.sheets.length;i++) {
+      checkCancelled(signal);onProgress(i+1,plan.sheets.length);await nextPaint();
+      writer.addPage(await capturePdfSheet(plan,plan.sheets[i],signal));
+    }
+    checkCancelled(signal);
+    const blob=writer.finish();
+    const name=String(code||'Practice-Online').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,70);
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download=`${name}-${kind==='memo'?'Memo':'Questions'}.pdf`;
+    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+
   function showPreview(html, kind, code) {
     const dialog = document.createElement('dialog');
     dialog.className = 'po-document-preview';
     const toolbar = document.createElement('div'); toolbar.className = 'po-document-toolbar';
-    const title = document.createElement('strong'); title.textContent = `${code || 'Practice Online'} · ${kind === 'memo' ? 'Memo' : 'Questions'}`;
+    const heading = `${code || 'Practice [Online]'} · ${kind === 'memo' ? 'Memo' : 'Questions'}`;
+    const title = document.createElement('strong'); title.textContent = heading;
     const actions = document.createElement('div'); actions.className = 'po-document-actions';
-    const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Save as PDF'; save.disabled = true;
+    const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Download PDF'; save.disabled = true;
+    const printFallback = document.createElement('button'); printFallback.type = 'button'; printFallback.textContent = 'Print PDF'; printFallback.hidden = true;
     const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close';
+    const status = document.createElement('div'); status.className = 'po-document-export-status'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); status.hidden = true;
     const frame = document.createElement('iframe'); frame.title = 'Assessment document preview';
     frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
     frame.referrerPolicy = 'no-referrer';
+    let stopPreview = () => {}, exporting = null, ready = false, disposed = false;
+    function updateStatus(text, error = false) {
+      status.hidden = !text; status.textContent = text; status.classList.toggle('is-error',error);
+    }
     frame.addEventListener('load', async () => {
-      try { await frame.contentDocument.fonts.ready; await Promise.all([...frame.contentDocument.images].map(img => img.decode())); save.disabled = false; }
-      catch { title.textContent += ' · Preview could not fully load'; }
+      if(disposed) return;
+      try {
+        await frame.contentDocument.fonts.ready;
+        await Promise.all([...frame.contentDocument.images].map(img => img.decode()));
+        if(disposed) return;
+        stopPreview(); stopPreview = paginatePreview(frame);
+        ready = true; save.disabled = false;
+      } catch {
+        if(!disposed) updateStatus('The preview could not fully load. Please close it and try again.',true);
+      }
     });
-    save.addEventListener('click', () => { frame.contentWindow.focus(); frame.contentWindow.print(); });
+    save.addEventListener('click', async () => {
+      if(!ready || exporting || disposed) return;
+      const controller = new AbortController(); exporting = controller;
+      save.disabled = true; save.textContent = 'Preparing PDF…'; printFallback.hidden = true;
+      updateStatus('Preparing your document…');
+      try {
+        await downloadPreviewPdf(frame,kind,code,controller.signal,(page,total)=>updateStatus(`Preparing page ${page} of ${total}…`));
+        if(!disposed) updateStatus('PDF download started.');
+      } catch(error) {
+        if(!disposed && error.name !== 'AbortError') {
+          console.warn('Practice [Online] direct PDF export:',error);
+          updateStatus('Direct download could not finish. Please try again or use Print PDF.',true);
+          printFallback.hidden = false;
+        }
+      } finally {
+        if(exporting === controller) exporting = null;
+        if(!disposed) { save.disabled = false; save.textContent = 'Download PDF'; }
+      }
+    });
+    // An explicit fallback is available only if a browser cannot export safely.
+    // The main Download PDF button never opens the print dialog.
+    printFallback.addEventListener('click', () => { if(ready && !exporting) { frame.contentWindow.focus(); frame.contentWindow.print(); } });
     close.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { frame.srcdoc = ''; dialog.remove(); }, {once:true});
-    actions.append(save, close); toolbar.append(title, actions); dialog.append(toolbar, frame);
+    dialog.addEventListener('close', () => { disposed = true; exporting?.abort(); stopPreview(); frame.srcdoc = ''; dialog.remove(); }, {once:true});
+    actions.append(save, printFallback, close); toolbar.append(title, actions); dialog.append(toolbar, status, frame);
     frame.srcdoc = html; document.body.append(dialog); dialog.showModal();
   }
   panel.addEventListener('click', async event => {
