@@ -57,7 +57,8 @@ export function checkDownloadAccess(quiz, user, kind, now = Date.now()) {
     throw fail(403, 'This quiz is not currently available.');
   }
   const premium = quiz.accessLevel === 'premium' || quiz.isPremium === true ||
-    quiz.requiresPayment === true || Number(quiz.accessFee) > 0;
+    quiz.requiresPayment === true || Number(quiz.accessFee) > 0 ||
+    String(quiz.practiceCategory || '').toLowerCase() === 'exam_style';
   if (premium && !hasDatedPaidAccess(user, now)) {
     throw fail(403, 'This quiz requires active paid access.');
   }
