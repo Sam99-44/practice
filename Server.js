@@ -1,3 +1,15 @@
+
+
+
+
+
+
+
+
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -5114,10 +5126,19 @@ app.use(
 
 /* ------------------ QUIZZES ------------------ */
 
+
+function poRequiresPremium(quiz) {
+  return String(quiz.accessLevel || "").toLowerCase() === "premium" || quiz.isPremium === true || quiz.requiresPayment === true || Number(quiz.accessFee) > 0 || readPracticeClassification(quiz).practiceCategory === "exam_style" || normalizeAssessmentContentType(quiz.contentType) !== "quiz";
+}
+function poHasPaidAccess(user) {
+  return canManageQuizzes(user.role) || (user.subscriptionStatus === "active" && Date.parse(user.paidUntil) > Date.now()) || (user.premium === true && Date.parse(user.premiumExpiresAt) > Date.now());
+}
+const PO_ENTITLEMENT_FIELDS = " subscriptionStatus paidUntil premium premiumExpiresAt";
+
 app.get("/api/quizzes", authRequired, async (req, res) => {
   try {
     const u = await User.findById(req.user.userId).select(
-      "role grade accountType"
+      "role grade accountType" + PO_ENTITLEMENT_FIELDS
     );
 
     if (!u) {
@@ -5222,7 +5243,15 @@ app.get("/api/quizzes", authRequired, async (req, res) => {
       count: quizzes.length,
     });
 
-    return res.json(quizzes.map(quizWithPracticeClassification));
+    return res.json(quizzes.map(quiz => {
+      const data = quizWithPracticeClassification(quiz);
+      if (canManageQuizzes(u.role)) return data;
+      const locked = poRequiresPremium(quiz) && !poHasPaidAccess(u);
+      if (!locked) return { ...data, locked: false };
+      const questionCount = (quiz.questions || []).filter(q => String(q.type || "mcq").toLowerCase() !== "note").length;
+      const { questions, instructions, assessmentInstructions, learningObjectives, ...metadata } = data;
+      return { ...metadata, questionCount, locked: true };
+    }));
   } catch (e) {
     console.error("GET /api/quizzes error:", e.message);
 
@@ -5240,13 +5269,16 @@ app.get("/api/quizzes/:id", authRequired, async (req, res) => {
     const quiz = await Quiz.findById(req.params.id);
     if (!quiz) return res.status(404).json({ message: "Not found" });
 
-    const u = await User.findById(req.user.userId).select("role grade");
+    const u = await User.findById(req.user.userId).select("role grade" + PO_ENTITLEMENT_FIELDS);
     if (!u) return res.status(401).json({ message: "User not found" });
 
     if (canManageQuizzes(u.role) || isPrivilegedRole(u.role)) {
       return res.json(quizWithPracticeClassification(quiz));
     }
 
+    if (poRequiresPremium(quiz) && !poHasPaidAccess(u)) {
+      return res.status(403).json({ message: "Upgrade to Premium to access this assessment." });
+    }
     const normalizedContentType = normalizeAssessmentContentType(quiz.contentType);
     const availableToAllLearners =
       quiz.isForAllLearners === true ||
@@ -7597,7 +7629,7 @@ app.post("/api/results", authRequired, async (req, res) => {
 
     const userId = req.user.userId;
 
-    const me = await User.findById(userId).select("role");
+    const me = await User.findById(userId).select("role grade" + PO_ENTITLEMENT_FIELDS);
     if (!me) return res.status(401).json({ message: "User not found" });
 
     const isAdminAttemptUser = isPrivilegedRole(me.role);
@@ -7616,6 +7648,11 @@ app.post("/api/results", authRequired, async (req, res) => {
     const quiz = await Quiz.findById(quizId);
     if (!quiz) return res.status(404).json({ message: "Assessment not found" });
 
+    if (!canManageQuizzes(me.role)) {
+      const all = quiz.isForAllLearners === true || String(quiz.audience || "").toLowerCase() === "all" || normalizeAssessmentContentType(quiz.contentType) === "weeklyChallenge";
+      if (!all && Number(quiz.grade) !== Number(me.grade)) return res.status(403).json({ message: "Not allowed" });
+      if (poRequiresPremium(quiz) && !poHasPaidAccess(me)) return res.status(403).json({ message: "Upgrade to Premium to access this assessment." });
+    }
     if (isUnavailableBySchedule(quiz)) {
       return res.status(403).json({ message: "This assessment is currently unavailable." });
     }
@@ -8216,177 +8253,60 @@ app.post("/api/reset-password-otp", async (req, res) => {
 
 /* ------------------ PAYFAST ------------------ */
 
+// Sandbox only: use a separate test database, never production learner data.
+const PO_PRICE = 99;
+const poSandboxEnabled = () => PAYFAST_MODE && process.env.PAYFAST_ENABLE_SANDBOX === "true" && !!PAYFAST_MERCHANT_ID && !!PAYFAST_MERCHANT_KEY && !!PAYFAST_PASSPHRASE && !!APP_URL && !!API_URL && !!process.env.PAYFAST_TEST_EMAIL;
 app.post("/api/payfast/initiate", authRequired, async (req, res) => {
   try {
-    if (!PAYFAST_MERCHANT_ID || !PAYFAST_MERCHANT_KEY) {
-      return res.status(500).json({ message: "PayFast credentials missing." });
-    }
-
-    if (!APP_URL) {
-      return res.status(500).json({ message: "APP_URL is missing." });
-    }
-
-    if (!API_URL) {
-      return res.status(500).json({ message: "API_URL is missing." });
-    }
-
-    const { amount, item_name } = req.body;
-
-    const amt = Number(amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      return res.status(400).json({ message: "Invalid amount." });
-    }
-
-    const currentUser = await User.findById(req.user.userId).select("email role accountType");
-    if (!currentUser) {
-      return res.status(401).json({ message: "User not found." });
-    }
-
-    if (currentUser.role === "admin") {
-      return res.status(400).json({ message: "Admins do not need a subscription." });
-    }
-
-    if (currentUser.accountType !== "student") {
-      return res.status(400).json({ message: "This payment is only for student subscriptions." });
-    }
-
-    const m_payment_id = `M-${req.user.userId}-${Date.now()}`;
-
-    await Payment.create({
-      userId: req.user.userId,
-      m_payment_id,
-      plan: "monthly",
-      amount: amt,
-      status: "PENDING",
-    });
-
-    const emailPrefix = currentUser.email ? currentUser.email.split("@")[0] : "Practice";
-
+    if (!poSandboxEnabled()) return res.status(503).json({message:"Test checkout is not enabled."});
+    const user = await User.findById(req.user.userId);
+    if (!user || user.role !== "learner" || !["learner","practice"].includes(user.accountType) || String(user.email).toLowerCase() !== process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) return res.status(403).json({message:"Checkout is available to the configured test learner only."});
+    const id = "PO-TEST-" + crypto.randomUUID();
+    await Payment.create({userId:user._id,m_payment_id:id,plan:"monthly",amount:PO_PRICE,status:"PENDING"});
     const data = {
-      merchant_id: PAYFAST_MERCHANT_ID,
-      merchant_key: PAYFAST_MERCHANT_KEY,
-      return_url: `${APP_URL}/payment-success.html`,
-      cancel_url: `${APP_URL}/payment-cancel.html`,
-      notify_url: `${API_URL}/api/payfast/itn`,
-      m_payment_id: String(m_payment_id).trim(),
-      amount: amt.toFixed(2),
-      item_name: String(item_name || "Practice Online Subscription (30 days)")
-        .trim()
-        .slice(0, 100),
-      name_first: String(emailPrefix || "Practice").trim(),
-      name_last: "Online",
-      email_address: String(
-        currentUser.email || BREVO_SENDER_EMAIL || "no-reply@practiceonline.co.za"
-      ).trim(),
+      merchant_id:PAYFAST_MERCHANT_ID,merchant_key:PAYFAST_MERCHANT_KEY,
+      return_url:APP_URL+"/pricing.html?payment=returned&id="+encodeURIComponent(id),
+      cancel_url:APP_URL+"/pricing.html?payment=cancelled",
+      notify_url:API_URL+"/api/payfast/itn",
+      email_address:user.email,m_payment_id:id,amount:PO_PRICE.toFixed(2),
+      item_name:"Practice Online Premium - 30 days (test)"
     };
-
-    data.signature = buildPayfastSignature(data, PAYFAST_PASSPHRASE);
-
-    return res.json({
-      action: payfastProcessUrl(PAYFAST_MODE),
-      fields: data,
-    });
-  } catch (e) {
-    console.error("POST /api/payfast/initiate error:", e.message);
-    return res.status(500).json({ message: "Could not start payment." });
-  }
+    data.signature=buildPayfastSignature(data,PAYFAST_PASSPHRASE);
+    return res.json({action:payfastProcessUrl(true),fields:data});
+  } catch(e) { console.error("PayFast initiate:",e.message); return res.status(500).json({message:"Could not start test payment."}); }
 });
-
-app.post("/api/payfast/itn", async (req, res) => {
+app.post("/api/payfast/itn", async (req,res) => {
+  if (!poSandboxEnabled()) return res.status(503).send("Test checkout disabled");
+  const d=req.body;
+  if (!d || Object.values(d).some(v=>typeof v!=="string") || !/^PO-TEST-[a-f0-9-]{36}$/.test(d.m_payment_id||"") || d.merchant_id!==PAYFAST_MERCHANT_ID || !/^[a-f0-9]{32}$/.test(d.signature||"")) return res.status(400).send("Invalid notification");
+  const expected=buildPayfastSignature(d,PAYFAST_PASSPHRASE);
+  if (!crypto.timingSafeEqual(Buffer.from(d.signature),Buffer.from(expected))) return res.status(400).send("Invalid signature");
+  let session;
   try {
-    const pfData = { ...req.body };
-
-    console.log("PayFast ITN received:", pfData);
-
-    if (!pfData || !pfData.m_payment_id) {
-      return res.status(400).send("Missing ITN data");
-    }
-
-    const receivedSignature = String(pfData.signature || "").trim();
-    const calculatedSignature = buildPayfastSignature(pfData, PAYFAST_PASSPHRASE);
-
-    if (receivedSignature !== calculatedSignature) {
-      console.error("PayFast ITN invalid signature");
-      return res.status(400).send("Invalid signature");
-    }
-
-    const valid = await validatePayfastData(pfData);
-    if (!valid) {
-      console.error("PayFast ITN invalid data");
-      return res.status(400).send("Invalid data");
-    }
-
-    const payment = await Payment.findOne({ m_payment_id: pfData.m_payment_id });
-    if (!payment) {
-      console.error("PayFast ITN payment not found:", pfData.m_payment_id);
-      return res.status(200).send("OK");
-    }
-
-    const paymentStatus = String(pfData.payment_status || "").toUpperCase();
-    const amountGross = Number(pfData.amount_gross || 0);
-
-    if (Number(payment.amount).toFixed(2) !== Number(amountGross).toFixed(2)) {
-      payment.status = "FAILED";
-      payment.payment_status_raw = paymentStatus;
-      payment.pf_payment_id = String(pfData.pf_payment_id || "");
-      payment.amount_gross = amountGross;
-      payment.amount_fee = Number(pfData.amount_fee || 0);
-      payment.amount_net = Number(pfData.amount_net || 0);
-      payment.raw = pfData;
-      await payment.save();
-
-      console.error("PayFast amount mismatch:", payment.m_payment_id);
-      return res.status(200).send("OK");
-    }
-
-    if (paymentStatus === "COMPLETE") {
-      payment.status = "COMPLETE";
-    } else if (paymentStatus === "CANCELLED") {
-      payment.status = "CANCELLED";
-    } else {
-      payment.status = "FAILED";
-    }
-
-    payment.payment_status_raw = paymentStatus;
-    payment.pf_payment_id = String(pfData.pf_payment_id || "");
-    payment.amount_gross = amountGross;
-    payment.amount_fee = Number(pfData.amount_fee || 0);
-    payment.amount_net = Number(pfData.amount_net || 0);
-    payment.raw = pfData;
-
-    await payment.save();
-
-    if (payment.status === "COMPLETE") {
-      const user = await User.findById(payment.userId).select(
-        "paidUntil subscriptionStatus lastPaymentId premium premiumActivatedAt premiumExpiresAt trialActive"
-      );
-
-      if (user) {
-        const now = new Date();
-        const base =
-          user.paidUntil && new Date(user.paidUntil) > now ? new Date(user.paidUntil) : now;
-
-        const newUntil = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-        user.paidUntil = newUntil;
-        user.subscriptionStatus = "active";
-        user.lastPaymentId = payment.m_payment_id;
-        user.premium = true;
-        user.premiumActivatedAt = now;
-        user.premiumExpiresAt = newUntil;
-        user.trialActive = false;
-
-        await user.save();
-      }
-    }
-
+    if (!(await validatePayfastData(d))) return res.status(400).send("Invalid notification");
+    if (d.payment_status!=="COMPLETE") return res.status(200).send("OK");
+    if (!d.pf_payment_id || Number(d.amount_gross)!==PO_PRICE) return res.status(400).send("Invalid amount or payment ID");
+    session=await mongoose.startSession();
+    await session.withTransaction(async()=>{
+      const payment=await Payment.findOne({m_payment_id:d.m_payment_id}).session(session);
+      if (!payment || Number(payment.amount)!==PO_PRICE) throw new Error("Unknown payment or amount");
+      if (payment.status==="COMPLETE") return;
+      const user=await User.findById(payment.userId).session(session);
+      if (!user || String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) throw new Error("Unknown test learner");
+      payment.status="COMPLETE";payment.payment_status_raw="COMPLETE";payment.pf_payment_id=d.pf_payment_id;payment.amount_gross=PO_PRICE;payment.amount_fee=Number(d.amount_fee||0);payment.amount_net=Number(d.amount_net||0);
+      await payment.save({session});
+      const now=new Date();const base=Math.max(now.getTime(),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
+      const until=new Date(base+30*86400000);
+      user.paidUntil=until;user.subscriptionStatus="active";user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=now;user.premiumExpiresAt=until;user.trialActive=false;
+      await user.save({session});
+    });
     return res.status(200).send("OK");
-  } catch (e) {
-    console.error("POST /api/payfast/itn error:", e.message);
-    return res.status(500).send("Server error");
-  }
+  } catch(e) {console.error("PayFast ITN:",e.message);return res.status(500).send("Verification failed");}
+  finally {if(session) await session.endSession();}
 });
-
+app.get("/api/payfast/status/:id",authRequired,async(req,res)=>{
+  try {const payment=await Payment.findOne({m_payment_id:req.params.id,userId:req.user.userId}).select("status");if(!payment)return res.status(404).json({message:"Payment not found"});return res.json({status:payment.status});}catch(e){return res.status(500).json({message:"Could not check payment"});}
+});
 
 /* ------------------ ANNOUNCEMENTS ------------------ */
 
