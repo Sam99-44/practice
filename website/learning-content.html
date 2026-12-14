@@ -6791,6 +6791,11 @@ html body #quizzesPanel button.po-quiz-download :is(img,svg){width:13px!importan
 html body #quizzesPanel .po-quiz-downloads{gap:6px;}
 @media(max-width:480px){html body #quizzesPanel .po-quiz-download{padding:0 7px!important;gap:5px!important;}html body :is(#quizzesPanel,#gradeChallengeList) .assessment-card .assessment-actions button.assessment-btn{padding:0 10px!important;}}
 </style>
+<style>
+#quizzesPanel .access-lock.po-access-indicator,#gradeChallengeList .access-lock.po-access-indicator{width:auto!important;height:24px!important;flex:0 0 auto!important;gap:5px;font:500 12px/1.2 Inter,Arial,sans-serif;white-space:nowrap;background:none;border:0;padding:0;}
+.po-access-standard{color:#399b50!important}.po-access-premium{color:#b9a366!important}
+.po-access-symbol{width:16px;height:16px;flex:0 0 16px;background:currentColor;mask:var(--po-access-icon) center/contain no-repeat;-webkit-mask:var(--po-access-icon) center/contain no-repeat}
+</style>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner"><div class="accountLeft"><img alt="Account" class="accountIcon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E"/><div class="accountMeta"><div class="accountName" id="accountName">Loading...</div><div class="accountType" id="accountType">Account</div></div></div><div class="topbarRight"><a aria-label="Announcements" class="iconBtn" data-top-tab="announcements" href="learning-content.html#announcements" title="Announcements"><img alt="" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773864086/announcement2_upwybn.svg"/><span class="navBadge" id="navAnnouncementBadge">0</span></a><button class="menuBtn" id="menuToggleBtn" type="button"><span class="menuBtnText">Menu</span><img alt="" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773952155/menu_q2xag6.svg"/></button><div class="menuDropdown learnerMenuUpdated" id="menuDropdown">
@@ -7418,6 +7423,7 @@ function getState(id){
 }
 
 function getQuestionCount(quiz){
+  if(Number.isInteger(quiz?.questionCount) && quiz.questionCount >= 0) return quiz.questionCount;
   const questions = Array.isArray(quiz?.questions) ? quiz.questions : [];
   return questions.filter(q => String(q?.type || "mcq").toLowerCase() !== "note").length;
 }
@@ -7543,10 +7549,13 @@ function resolvePracticeClassification(q){
   return String(q.difficulty || "").trim().toLowerCase() === "easy" ? "foundation" : "advanced";
 }
 
-function preprocessQuizzes(rawQuizzes){
+function preprocessQuizzes(rawQuizzes, profile){
+  const paid = ["admin", "editor", "tester"].includes(String(profile?.role || "").toLowerCase()) ||
+    (profile?.subscriptionStatus === "active" && Date.parse(profile?.paidUntil) > Date.now());
   return rawQuizzes.map(q => {
     const createdTime = q.createdAt ? new Date(q.createdAt).getTime() : 0;
     const updatedTime = q.updatedAt ? new Date(q.updatedAt).getTime() : 0;
+    const restricted = String(q.accessLevel || "").toLowerCase() === "premium" || q.isPremium === true || q.requiresPayment === true || Number(q.accessFee) > 0 || resolvePracticeClassification(q) === "exam_style" || normalizePortalContentType(q.contentType) !== "quiz";
     return {
       ...q,
       _topic: q.topic || "General",
@@ -7558,8 +7567,8 @@ function preprocessQuizzes(rawQuizzes){
       _practiceType: resolvePracticeClassification(q),
       _assessmentCode: String(q.assessmentCode || q.quizCode || q.examCode || q.code || "").trim().toUpperCase(),
       _assessmentCodeLower: String(q.assessmentCode || q.quizCode || q.examCode || q.code || "").trim().toLowerCase(),
-      _accessLevel: String(q.accessLevel || (q.isPremium ? "premium" : "standard")).toLowerCase() === "premium" ? "premium" : "standard",
-      _locked: Boolean(q.locked),
+      _accessLevel: restricted ? "premium" : "standard",
+      _locked: q.locked === true || (q.locked !== false && restricted && !paid),
       _timeValue: createdTime || updatedTime || 0
     };
   });
@@ -7592,7 +7601,7 @@ function loadQuizCache(){
 function hydrateFromPayload(me, rawQuizzes, rawResults, renderImmediately = true){
   document.getElementById("gradeText").textContent = "Grade: " + (me?.grade || "-");
 
-  const allAssessments = Array.isArray(rawQuizzes) ? preprocessQuizzes(rawQuizzes) : [];
+  const allAssessments = Array.isArray(rawQuizzes) ? preprocessQuizzes(rawQuizzes, me) : [];
 
   // Quizzes and Grade Challenges are separate learner sections.
   // Legacy assessments without contentType remain quizzes.
@@ -7725,11 +7734,9 @@ function buildAssessmentCard(q, i){
     <article class="assessment-card ${isLocked ? "locked" : ""}">
       <div class="assessment-top">
         <span class="assessment-code">${escapeHtml(code)}</span>
-        <span class="access-lock" title="${isPremium ? "Locked assessment" : "Unlocked assessment"}">
-          <img src="${isPremium
-            ? "https://res.cloudinary.com/dopoxadlr/image/upload/v1783891654/padlock-outlined_ntfowd.svg"
-            : "https://res.cloudinary.com/dopoxadlr/image/upload/v1783891658/padlock-unlocked-outlined_ueczyh.svg"}"
-            alt="${isPremium ? "Locked" : "Unlocked"}">
+        <span class="access-lock po-access-indicator ${isPremium ? "po-access-premium" : "po-access-standard"}" title="${isPremium ? "Premium" : "Standard"} · ${isLocked ? "Locked" : "Unlocked"}">
+          <span class="po-access-symbol" style="--po-access-icon:url('${isLocked ? "https://res.cloudinary.com/dopoxadlr/image/upload/v1783891654/padlock-outlined_ntfowd.svg" : "https://res.cloudinary.com/dopoxadlr/image/upload/v1783891658/padlock-unlocked-outlined_ueczyh.svg"}')" aria-hidden="true"></span>
+          <span>${isPremium ? "Premium" : "Standard"}</span>
         </span>
       </div>
 
@@ -7933,7 +7940,7 @@ quizListEl.addEventListener("click", function(e){
   if(!quizId) return;
 
   if(action === "unlock"){
-    location.href = `enrollment.html?reason=premium-quiz&quizId=${encodeURIComponent(quizId)}`;
+    location.href = `pricing.html?reason=premium-quiz&quizId=${encodeURIComponent(quizId)}`;
     return;
   }
 
@@ -7950,7 +7957,7 @@ if(gradeChallengeListEl){
     if(!quizId) return;
 
     if(action === "unlock"){
-      location.href = `enrollment.html?reason=premium-quiz&quizId=${encodeURIComponent(quizId)}`;
+      location.href = `pricing.html?reason=premium-quiz&quizId=${encodeURIComponent(quizId)}`;
       return;
     }
 
