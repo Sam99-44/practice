@@ -1,3 +1,10 @@
+
+
+
+
+// routes/quizDownloads.js
+// Authenticated, on-demand question paper and memorandum PDFs.
+// This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -358,9 +365,9 @@ mjx-container[jax="SVG"] g[data-mml-node="mtable"] > g > svg{overflow:visible}
 /* Dedicated first page; all assessment content starts on the next page. */
 .assessment-cover{position:relative;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;background:#f8f3e7;color:#111827;border:1.5px solid #7952a0;padding:9%;width:100%;aspect-ratio:210/297;overflow:hidden;isolation:isolate;break-inside:avoid-page;page-break-inside:avoid;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cover-logo{width:165px;max-width:60%;height:auto;align-self:flex-end;margin-bottom:8%}.cover-kicker{font-size:clamp(10px,1.3vw,13px);letter-spacing:.11em;font-weight:600;color:#b45432;text-transform:uppercase;margin-bottom:3%}.assessment-cover .cover-title{font-size:clamp(30px,6vw,58px);line-height:1.12;letter-spacing:-.025em;font-weight:700;color:#111827;margin:0 0 4%;overflow-wrap:normal}.cover-grade{font-size:clamp(15px,2.4vw,25px);font-weight:600;color:#475569}.cover-kind{font-size:clamp(13px,1.8vw,19px);color:#475569;margin-top:1%}.cover-art{width:100%;height:auto;display:block;margin-top:auto;margin-bottom:12%;object-fit:contain}.cover-footer{position:absolute;bottom:4%;left:9%;right:9%;display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#475569}.cover-code{font-weight:600}.cover-site{text-align:right}.cover-mask{position:absolute;inset:0;background:#f8f3e7;z-index:-1}
-@media screen{.assessment-cover{margin:0 0 32px}.cover-art{margin-top:auto}}
-@media print{.assessment-cover{height:263mm;aspect-ratio:auto;margin:0;padding:14mm;page:assessmentCover}.assessment-cover .cover-title{font-size:43px}.cover-kicker{font-size:12px}.cover-grade{font-size:20px}.cover-kind{font-size:16px}.cover-art{margin-bottom:20mm}.cover-logo{margin-bottom:15mm}.cover-footer{left:14mm;right:14mm}.cover-mask{print-color-adjust:exact}}
-@page assessmentCover{size:A4;margin:16mm 17mm 17mm;@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
+@media screen{.assessment-cover{margin:0 0 32px;padding-top:12%}.cover-art{margin-top:auto}}
+@media print{.assessment-cover{width:210mm;height:296.8mm;aspect-ratio:auto;margin:0;padding:30mm 20mm 20mm;page:assessmentCover}.assessment-cover .cover-title{font-size:43px}.cover-kicker{font-size:12px}.cover-grade{font-size:20px}.cover-kind{font-size:16px}.cover-art{margin-bottom:20mm}.cover-logo{margin-bottom:15mm}.cover-footer{left:20mm;right:20mm}.cover-mask{print-color-adjust:exact}}
+@page assessmentCover{size:A4;margin:0;@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
 
 .end-paper{text-align:center;font-size:9pt;letter-spacing:.08em;font-weight:600;color:#475569;border-top:1px solid #cbd5e1;padding-top:8pt;margin:12pt 0 0;break-inside:avoid-page}
 `;
@@ -412,11 +419,10 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   const topic = clean(quiz.topic);
   const coverSubject = clean(quiz.subject) || 'Practice [Online]';
   const coverGrade = quiz.grade ? `Grade ${String(quiz.grade).padStart(2, '0')}` : 'All grades';
-  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><img class="cover-logo" src="${PRACTICE_ONLINE_LOGO}" alt="PRACTICE [ONLINE]"><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title">${escapeHtml(coverSubject)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><span class="cover-site">practiceonline.co.za</span></div></section>`;
+  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title">${escapeHtml(coverSubject)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><span class="cover-site">practiceonline.co.za</span></div></section>`;
   const html = `<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` +
     `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}</style></head><body>` +
     `${cover}<div class="watermark" aria-hidden="true"><img src="${PRACTICE_ONLINE_LOGO}" alt=""></div><div class="preview-website">Visit https://practiceonline.co.za/</div><header class="brand"><div><div class="brand-name"><img class="brand-logo" src="${PRACTICE_ONLINE_LOGO}" alt="PRACTICE [ONLINE]"></div><div class="tagline">Learn with understanding</div></div><div class="brand-code">${escapeHtml(assessmentCode)}</div></header>` +
-    `<div class="paper-head"><div class="paper-type">${memo ? 'Memorandum' : 'Question paper'}</div><h1>${escapeHtml(title)}</h1><p class="subtitle">${escapeHtml(subject)}${topic && topic !== title ? ` · ${escapeHtml(topic)}` : ''}</p><div class="meta"><span>${escapeHtml(paper)} · ${escapeHtml(level)}</span><span>${index} ${index === 1 ? 'question' : 'questions'}</span><span>${marks} marks</span><span>${Number(quiz.timeLimitMinutes) || 0} minutes</span></div></div>` +
     (instructions ? `<section class="instructions"><h2>Instructions</h2>${rich(instructions)}</section>` : '') +
     sections.join('') + `<div class="end-paper">END OF ${memo ? 'MEMORANDUM' : 'QUESTION PAPER'}</div></body></html>`;
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw fail(422, 'This assessment is too large to print.');
