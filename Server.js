@@ -299,6 +299,13 @@ passport.use(
 
 /* ---------- SECURITY ---------- */
 app.use(helmet());
+app.use((req, res, next) => {
+  if (req.method === "POST" && req.path === "/api/payfast/itn") {
+    console.info("PayFast ITN received");
+    res.on("finish", () => console.info("PayFast ITN HTTP status:", res.statusCode));
+  }
+  next();
+});
 app.use(mongoSanitize());
 
 const globalLimiter = rateLimit({
@@ -1802,9 +1809,14 @@ function buildPayfastSignature(data, passphrase = "") {
   return crypto.createHash("md5").update(output).digest("hex");
 }
 
+// ITN signatures include blank fields, unlike checkout signatures.
+function payfastItnParameters(data) {
+  return Object.entries(data).filter(([key]) => key !== "signature")
+    .map(([key, value]) => `${key}=${encodeURIComponent(value).replace(/[!'()*~]/g, ch => "%" + ch.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, "+")}`).join("&");
+}
 async function validatePayfastData(pfData) {
   const url = payfastValidateUrl(PAYFAST_MODE);
-  const body = new URLSearchParams(pfData).toString();
+  const body = payfastItnParameters(pfData);
 
   const resp = await fetch(url, {
     method: "POST",
@@ -1812,10 +1824,13 @@ async function validatePayfastData(pfData) {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body,
+    signal: AbortSignal.timeout(15000),
   });
 
   const text = await resp.text();
-  return resp.ok && String(text || "").trim().toUpperCase() === "VALID";
+  const valid = resp.ok && String(text || "").trim().toUpperCase() === "VALID";
+  console.info("PayFast ITN confirmation:", resp.status, valid ? "VALID" : "INVALID");
+  return valid;
 }
 
 /* ------------------ CORS ------------------ */
@@ -8279,16 +8294,20 @@ app.post("/api/payfast/initiate", authRequired, async (req, res) => {
   } catch(e) { console.error("PayFast initiate:",e.message); return res.status(500).json({message:"Could not start test payment."}); }
 });
 app.post("/api/payfast/itn", async (req,res) => {
-  if (!poSandboxEnabled()) return res.status(503).send("Test checkout disabled");
+  const reject = (reason, status = 400) => {
+    console.warn("PayFast ITN rejected:", reason);
+    return res.status(status).send("Verification failed");
+  };
+  if (!poSandboxEnabled()) return reject("Sandbox configuration", 503);
   const d=req.body;
-  if (!d || Object.values(d).some(v=>typeof v!=="string") || !/^PO-TEST-[a-f0-9-]{36}$/.test(d.m_payment_id||"") || d.merchant_id!==PAYFAST_MERCHANT_ID || !/^[a-f0-9]{32}$/.test(d.signature||"")) return res.status(400).send("Invalid notification");
-  const expected=buildPayfastSignature(d,PAYFAST_PASSPHRASE);
-  if (!crypto.timingSafeEqual(Buffer.from(d.signature),Buffer.from(expected))) return res.status(400).send("Invalid signature");
+  if (!d || Object.values(d).some(v=>typeof v!=="string") || !/^PO-TEST-[a-f0-9-]{36}$/.test(d.m_payment_id||"") || d.merchant_id!==PAYFAST_MERCHANT_ID || !/^[a-f0-9]{32}$/.test(d.signature||"")) return reject("Notification fields or merchant mismatch");
+  const expected=crypto.createHash("md5").update(payfastItnParameters(d)+"&passphrase="+pfEncode(PAYFAST_PASSPHRASE)).digest("hex");
+  if (!crypto.timingSafeEqual(Buffer.from(d.signature),Buffer.from(expected))) return reject("Signature mismatch");
   let session;
   try {
-    if (!(await validatePayfastData(d))) return res.status(400).send("Invalid notification");
+    if (!(await validatePayfastData(d))) return reject("Server confirmation failed");
     if (d.payment_status!=="COMPLETE") return res.status(200).send("OK");
-    if (!d.pf_payment_id || Number(d.amount_gross)!==PO_PRICE) return res.status(400).send("Invalid amount or payment ID");
+    if (!d.pf_payment_id || Number(d.amount_gross)!==PO_PRICE) return reject("Amount or payment ID mismatch");
     session=await mongoose.startSession();
     await session.withTransaction(async()=>{
       const payment=await Payment.findOne({m_payment_id:d.m_payment_id}).session(session);
