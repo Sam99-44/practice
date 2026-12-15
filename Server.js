@@ -10,6 +10,10 @@
 
 
 
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -321,7 +325,7 @@ const globalLimiter = rateLimit({
 app.use(globalLimiter);
 
 /* ---------- BODY PARSER ---------- */
-app.use(express.json());
+app.use(express.json({verify:(req,res,buf)=>{if(req.path==="/api/paystack/webhook")req.poPaystackRaw=Buffer.from(buf);}}));
 app.use(express.urlencoded({ extended: false }));
 
 const __filename = fileURLToPath(import.meta.url);
@@ -4645,6 +4649,8 @@ function deletionHash(userId, email, code) {
 // Payment history alone must not prevent self-service account deletion.
 // Keep financial records and provider subscription/receipt records for reconciliation.
 async function deletionNeedsReview(user, session = null) {
+  const external = await POExternalSubscription.findById(user._id).session(session).lean();
+  if (external && ["active","pending"].includes(external.state)) return "Cancel automatic renewal or resolve the pending payment before deleting your account.";
   const recurring = await PORecurring.findById(user._id).session(session).lean();
   if (recurring && recurring.state !== "cancelled") {
     return recurring.state === "pending"
@@ -4659,7 +4665,7 @@ async function deletionNeedsReview(user, session = null) {
   const paidActive = new Date(user.paidUntil || 0) > new Date() || new Date(user.premiumExpiresAt || 0) > new Date();
   // Legacy paid accounts without a verified cancellation or known sandbox
   // payment may have billing arrangements outside the current integration.
-  if (paidActive && !recurring) {
+  if (paidActive && !recurring && !(external && ["paid","cancelled"].includes(external.state))) {
     const testPayment = await Payment.exists({ userId: user._id, status: "COMPLETE", m_payment_id: user.lastPaymentId, $and: [{ m_payment_id: /^PO-TEST-/ }] }).session(session);
     if (!testPayment) return "Contact support to confirm that automatic billing is stopped before deleting your account.";
   }
@@ -8344,8 +8350,162 @@ async function poSubscriptionApi(token, action, method) {
   if(!response.ok||data.status!=="success"||Number(data.code)!==200)throw Error("PayFast subscription request not confirmed");
   return data.data?.response;
 }
+/* Paystack + Ozow: restricted test integration. No live charges enabled. */
+const poEnv = key => String(process.env[key] || '').trim();
+const poTestEmail = () => (poEnv('PAYMENT_TEST_EMAIL') || poEnv('PAYFAST_TEST_EMAIL')).toLowerCase();
+const poPaystackConfigured = () => poEnv('PAYSTACK_MODE') === 'test' && /^sk_test_/.test(poEnv('PAYSTACK_SECRET_KEY')) && /^PLN_[a-z0-9]+$/i.test(poEnv('PAYSTACK_PLAN_CODE'));
+const poOzowConfigured = () => poEnv('OZOW_TEST_MODE') === 'true' && poEnv('OZOW_STAGING_CONFIRMED') === 'true' && ['OZOW_API_KEY','OZOW_PRIVATE_KEY','OZOW_SITE_CODE'].every(k => !!poEnv(k));
+const poGatewayEnabled = provider => !!APP_URL && !!API_URL && !!poTestEmail() && (provider === 'paystack' ? poPaystackConfigured() && poEnv('PAYSTACK_ENABLED') === 'true' : provider === 'ozow' && poOzowConfigured() && poEnv('OZOW_ENABLED') === 'true');
+const POExternalSubscription = mongoose.models.POExternalSubscription || mongoose.model('POExternalSubscription',new mongoose.Schema({
+  _id:mongoose.Schema.Types.ObjectId, provider:{type:String,enum:['paystack','ozow'],required:true}, reference:{type:String,required:true}, email:String,
+  state:{type:String,enum:['pending','active','paid','cancelled'],default:'pending'}, planCode:String, planId:Number,
+  customerId:Number, customerCode:String, authorizationCode:{type:String,select:false}, subscriptionCode:String, nextExpectedAt:Date,
+  checkoutUrl:{type:String,select:false}
+},{timestamps:true}));
+const POExternalReceipt = mongoose.models.POExternalReceipt || mongoose.model('POExternalReceipt',new mongoose.Schema({_id:String,userId:mongoose.Schema.Types.ObjectId,reference:String},{timestamps:true}));
+const poRefOK = ref => typeof ref==='string' && /^[a-zA-Z0-9.-]{1,100}$/.test(ref);
+const poHexEqual = (sent,expected) => typeof sent==='string' && /^[a-f0-9]+$/i.test(sent) && sent.length===expected.length && crypto.timingSafeEqual(Buffer.from(sent.toLowerCase()),Buffer.from(expected));
+const poProviderLabel = ref => String(ref||'').startsWith('PO-PS-TEST-')?'Paystack':String(ref||'').startsWith('PO-OZ-TEST-')?'Ozow':String(ref||'').startsWith('PO-TEST-')?'PayFast':'Other';
+const poTestReference = ref => /^PO-(?:(?:PS|OZ)-)?TEST-/.test(String(ref||''));
+async function poGatewayJson(url, options={}) {
+  const r=await fetch(url,{...options,signal:AbortSignal.timeout(15000),redirect:'error'});
+  const d=await r.json(); if(!r.ok)throw Error('Provider request rejected'); return d;
+}
+async function poPS(path, method='GET',body) {
+  if(!poPaystackConfigured())throw Error('Paystack test configuration missing');
+  const d=await poGatewayJson('https://api.paystack.co'+path,{method,headers:{Authorization:'Bearer '+poEnv('PAYSTACK_SECRET_KEY'),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  if(d.status!==true)throw Error('Paystack request not confirmed'); return d.data;
+}
+async function poPSPlan() {
+  const p=await poPS('/plan/'+encodeURIComponent(poEnv('PAYSTACK_PLAN_CODE')));
+  if(p.plan_code!==poEnv('PAYSTACK_PLAN_CODE')||Number(p.amount)!==9900||p.currency!=='ZAR'||p.interval!=='monthly'||!Number.isSafeInteger(Number(p.id))||Number(p.invoice_limit||0)!==0)throw Error('Paystack plan must be R99 ZAR monthly without payment limit');
+  return p;
+}
+function poSafeCheckout(url, provider) {
+  const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('Invalid checkout URL');
+  if(provider==='paystack' ? u.hostname!=='checkout.paystack.com' : u.hostname!=='stagingpay.ozow.com')throw Error('Unexpected checkout host');return u.href;
+}
+function poOzHash(values) {return crypto.createHash('sha512').update((values.join('')+poEnv('OZOW_PRIVATE_KEY')).toLowerCase()).digest('hex');}
+async function poOzStart(reference) {
+  if(!poOzowConfigured())throw Error('Ozow staging credentials not confirmed');
+  const back=API_URL+'/api/ozow/return?reference='+encodeURIComponent(reference);
+  const d={siteCode:poEnv('OZOW_SITE_CODE'),countryCode:'ZA',currencyCode:'ZAR',amount:'99.00',transactionReference:reference,bankReference:'PO'+reference.slice(-12),cancelUrl:back,errorUrl:back,successUrl:back,notifyUrl:API_URL+'/api/ozow/notify',isTest:true};
+  d.hashCheck=poOzHash([d.siteCode,d.countryCode,d.currencyCode,d.amount,d.transactionReference,d.bankReference,d.cancelUrl,d.errorUrl,d.successUrl,d.notifyUrl,String(d.isTest)]);
+  const result=await poGatewayJson('https://stagingapi.ozow.com/postpaymentrequest',{method:'POST',headers:{ApiKey:poEnv('OZOW_API_KEY'),'Content-Type':'application/json'},body:JSON.stringify(d)});
+  if(result.errorMessage||!result.url)throw Error('Ozow staging checkout rejected');return poSafeCheckout(result.url,'ozow');
+}
+function poLearnerTest(user){return !!user&&user.role==='learner'&&['learner','practice'].includes(user.accountType)&&user.emailVerified===true&&String(user.email).toLowerCase()===poTestEmail();}
+app.get('/api/payment-gateways',authRequired,async(req,res)=>{
+  res.set('Cache-Control','no-store');try{const u=await User.findById(req.user.userId);const s=await POExternalSubscription.findById(req.user.userId).lean();const old=await PORecurring.findById(req.user.userId).lean();const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();return res.json({paystack:poLearnerTest(u)&&poGatewayEnabled('paystack'),ozow:poLearnerTest(u)&&poGatewayEnabled('ozow'),test:true,active,blocked:!!(s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled')});}catch{res.status(500).json({message:'Could not check payment options.'});}
+});
+app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
+  const provider=req.body?.provider;if(!['paystack','ozow'].includes(provider)||!poGatewayEnabled(provider))return res.status(503).json({message:'This test payment method is not enabled.'});
+  if(req.body?.consent!==true)return res.status(400).json({message:'Confirm payment first.'});
+  let session;try{
+    const user=await User.findById(req.user.userId);if(!poLearnerTest(user))return res.status(403).json({message:'Verified test learner only.'});
+    const plan=provider==='paystack'?await poPSPlan():null;
+    const reference='PO-'+(provider==='paystack'?'PS':'OZ')+'-TEST-'+crypto.randomBytes(16).toString('hex');
+    session=await mongoose.startSession();await session.withTransaction(async()=>{
+      const u=await User.findById(user._id).session(session);if(!poLearnerTest(u))throw Error('Account changed');
+      if(Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now())throw Error('ACTIVE_ACCESS');
+      const legacy=await PORecurring.findById(u._id).session(session);if(legacy&&legacy.state!=='cancelled')throw Error('CHECKOUT_EXISTS');
+      const current=await POExternalSubscription.findById(u._id).session(session);if(current&&['pending','active'].includes(current.state))throw Error('CHECKOUT_EXISTS');
+      await User.updateOne({_id:u._id},{$inc:{__v:1}},{session});
+      if(current)await POExternalSubscription.deleteOne({_id:u._id},{session});
+      await POExternalSubscription.create([{_id:u._id,provider,reference,email:u.email,planCode:plan?.plan_code,planId:plan?.id}],{session});
+      await Payment.create([{userId:u._id,m_payment_id:reference,plan:'monthly',amount:PO_PRICE,status:'PENDING'}],{session});
+    });
+    let url;if(provider==='paystack'){
+      const d=await poPS('/transaction/initialize','POST',{email:user.email,amount:9900,currency:'ZAR',reference,plan:plan.plan_code,channels:['card'],callback_url:APP_URL+'/pricing.html?payment=returned&id='+encodeURIComponent(reference)});
+      if(d.reference!==reference)throw Error('Reference mismatch');url=poSafeCheckout(d.authorization_url,provider);
+    }else url=await poOzStart(reference);
+    await POExternalSubscription.updateOne({_id:user._id,reference},{$set:{checkoutUrl:url}});return res.json({url,reference});
+  }catch(e){if(['ACTIVE_ACCESS','CHECKOUT_EXISTS'].includes(e.message)||e.code===11000)return res.status(409).json({message:'An active plan or unresolved checkout already exists. Open My Subscription or contact support.'});console.warn('Gateway checkout not confirmed:',provider);return res.status(502).json({message:'Checkout could not be confirmed. Contact support before trying again; do not make a duplicate payment.'});}finally{if(session)await session.endSession();}
+});
+async function poPSVerify(reference){if(!poRefOK(reference))throw Error('Invalid transaction reference');const t=await poPS('/transaction/verify/'+encodeURIComponent(reference));if(t.reference!==reference||t.domain!=='test'||t.status!=='success'||Number(t.amount)!==9900||t.currency!=='ZAR'||t.channel!=='card'||!t.id||!Number.isFinite(Date.parse(t.paid_at)))throw Error('Transaction is not a verified R99 test card payment');return t;}
+function poPSMatch(sub,t){return Number(sub.customerId)===Number(t.customer?.id)&&sub.customerCode===t.customer?.customer_code&&sub.authorizationCode===t.authorization?.authorization_code&&String(t.customer?.email||'').toLowerCase()===String(sub.email).toLowerCase();}
+async function poPSFindInitial(sub,t){
+  if(String(t.customer?.email||'').toLowerCase()!==String(sub.email).toLowerCase()||!t.customer?.id||!t.customer?.customer_code||!t.authorization?.authorization_code)throw Error('Customer mismatch');
+  const list=await poPS('/subscription?customer='+encodeURIComponent(t.customer.id)+'&plan='+encodeURIComponent(sub.planId)+'&perPage=100');
+  if(!Array.isArray(list)||list.length>=100)throw Error('Subscription list ambiguous');
+  const matches=list.filter(x=>x.domain==='test'&&x.plan?.plan_code===sub.planCode&&Number(x.amount)===9900&&x.authorization?.authorization_code===t.authorization.authorization_code&&Number(x.customer?.id)===Number(t.customer.id)&&x.status==='active'&&Date.parse(x.createdAt||x.created_at)>=new Date(sub.createdAt).getTime()-60000);
+  if(matches.length!==1)throw Error('Waiting for unique Paystack subscription');
+  const x=matches[0];if(!/^SUB_[a-z0-9]+$/i.test(x.subscription_code||'')||!Number.isFinite(Date.parse(x.next_payment_date)))throw Error('Subscription details unavailable');return x;
+}
+async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
+  const session=await mongoose.startSession();try{await session.withTransaction(async()=>{
+    if(await POExternalReceipt.findById(receipt).session(session))return;
+    const current=await POExternalSubscription.findById(sub._id).select('+authorizationCode').session(session);if(!current||current.reference!==sub.reference||current.provider!==sub.provider)throw Error('Checkout no longer matches');
+    const user=await User.findById(sub._id).session(session);if(!user||String(user.email).toLowerCase()!==String(current.email).toLowerCase())throw Error('Account unavailable');
+    let payment=await Payment.findOne({m_payment_id:current.reference,userId:user._id}).session(session);if(!payment||Number(payment.amount)!==PO_PRICE)throw Error('Unknown payment');
+    if(initial&&payment.status==='COMPLETE')return;
+    if(!initial){if(payment.status!=='COMPLETE'||!current.subscriptionCode||current.subscriptionCode!==sub.subscriptionCode)throw Error('Renewal not linked');payment=(await Payment.create([{userId:user._id,m_payment_id:'PO-PS-TEST-'+crypto.randomBytes(16).toString('hex'),plan:'monthly',amount:PO_PRICE,status:'PENDING'}],{session}))[0];}
+    await POExternalReceipt.create([{_id:receipt,userId:user._id,reference:ref}],{session});
+    const base=Math.max(Date.parse(paidAt),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);if(!Number.isFinite(base))throw Error('Invalid payment date');
+    let until=addOneSouthAfricanCalendarMonth(base);
+    if(ps){const next=Date.parse(ps.next_payment_date);if(Number.isFinite(next)&&next>Date.parse(paidAt)&&next>base)until=new Date(next);else {const day=Math.min(Number(poLocalDate(paidAt).slice(-2)),28);until=poAnchorMonth(base,day);}if(until.getTime()<=base)throw Error('Invalid next billing date');
+      if(initial){current.customerId=sub.customerId;current.customerCode=sub.customerCode;current.authorizationCode=sub.authorizationCode;current.subscriptionCode=ps.subscription_code;current.state='active';}current.nextExpectedAt=current.state==='cancelled'?null:until;
+    }else current.state='paid';
+    await current.save({session});payment.status='COMPLETE';payment.payment_status_raw='COMPLETE';payment.amount_gross=PO_PRICE;await payment.save({session});
+    user.paidUntil=until;user.subscriptionStatus='active';user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=new Date(paidAt);user.premiumExpiresAt=until;user.trialActive=false;await user.save({session});
+    const provider=current.provider==='paystack'?'Paystack':'Ozow';const body=`Test payment verified via ${provider}. No real money charged.\nAmount: R99.00\nPayment reference: ${payment.m_payment_id}\nPremium access ends: ${formatEmailDate(until)} (South Africa)\n${current.provider==='paystack'?'Monthly card subscription.':'Bank payment: renew manually.'}\nThis is not a tax invoice.`;
+    const notices=[{recipient:user.email,subject:'Practice [Online] — Test payment processed successfully',body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`}];if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:'Practice [Online] — Verified test payment',body:'Learner: '+user.email+'\n'+body});await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
+  });}finally{await session.endSession();}
+}
+async function poPSInitial(reference){const sub=await POExternalSubscription.findOne({reference,provider:'paystack'}).select('+authorizationCode');if(!sub)return;const payment=await Payment.findOne({m_payment_id:reference,userId:sub._id}).lean();if(payment?.status==='COMPLETE')return;const t=await poPSVerify(reference);const ps=await poPSFindInitial(sub,t);sub.customerId=t.customer.id;sub.customerCode=t.customer.customer_code;sub.authorizationCode=t.authorization.authorization_code;await poCreditExternal({sub,ref:reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:true});}
+app.post('/api/paystack/webhook',async(req,res)=>{
+  if(!poPaystackConfigured())return res.sendStatus(503);
+  const expected=crypto.createHmac('sha512',poEnv('PAYSTACK_SECRET_KEY')).update(req.poPaystackRaw||Buffer.alloc(0)).digest('hex');
+  if(!req.poPaystackRaw||!poHexEqual(req.get('x-paystack-signature'),expected))return res.sendStatus(401);
+  const d=req.body?.data||{},event=req.body?.event;
+  try{
+    if(event==='charge.success'&&String(d.reference||'').startsWith('PO-PS-TEST-'))await poPSInitial(d.reference);
+    if(event==='subscription.create'){
+      const pending=await POExternalSubscription.find({provider:'paystack',state:'pending',email:String(d.customer?.email||''),planCode:d.plan?.plan_code||''}).select('reference').limit(2);
+      if(pending.length===1)await poPSInitial(pending[0].reference);
+    }
+    if(event==='invoice.update'&&d.paid===true&&d.status==='success'){
+      const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription?.subscription_code||''}).select('+authorizationCode');
+      if(sub){const t=await poPSVerify(d.transaction?.reference);if(!poPSMatch(sub,t))throw Error('Renewal customer mismatch');const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain!=='test'||ps.subscription_code!==sub.subscriptionCode||ps.plan?.plan_code!==sub.planCode||Number(ps.amount)!==9900)throw Error('Renewal subscription mismatch');await poCreditExternal({sub,ref:t.reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:false});}
+    }
+    if(['subscription.not_renew','subscription.disable'].includes(event)){
+      const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription_code||''});if(sub){const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(['non-renewing','cancelled','complete'].includes(ps.status))await POExternalSubscription.updateOne({_id:sub._id,subscriptionCode:sub.subscriptionCode},{$set:{state:'cancelled',nextExpectedAt:null}});}
+    }
+    return res.sendStatus(200);
+  }catch{console.warn('Paystack test event awaiting reconciliation:',String(event||'unknown'));return res.sendStatus(503);}
+});
+app.post('/api/ozow/notify',async(req,res)=>{
+  if(!poOzowConfigured())return res.sendStatus(503);
+  const d=req.body||{},fields=['SiteCode','TransactionId','TransactionReference','Amount','Status','Optional1','Optional2','Optional3','Optional4','Optional5','CurrencyCode','IsTest','StatusMessage'];
+  if(fields.some(k=>d[k]!=null&&typeof d[k]!=='string')||!poHexEqual(d.Hash,poOzHash(fields.map(k=>d[k]||'')))||d.SiteCode!==poEnv('OZOW_SITE_CODE')||d.CurrencyCode!=='ZAR'||String(d.IsTest).toLowerCase()!=='true'||d.Amount!=='99.00'||!/^PO-OZ-TEST-[a-f0-9]{32}$/.test(d.TransactionReference||''))return res.sendStatus(400);
+  if(d.Status!=='Complete')return res.sendStatus(200);
+  try{
+    const sub=await POExternalSubscription.findOne({reference:d.TransactionReference,provider:'ozow'});if(!sub)return res.sendStatus(404);
+    const query=new URLSearchParams({siteCode:d.SiteCode,transactionReference:d.TransactionReference,isTest:'true'});
+    const rows=await poGatewayJson('https://stagingapi.ozow.com/GetTransactionByReference?'+query,{headers:{ApiKey:poEnv('OZOW_API_KEY')}});
+    if(!Array.isArray(rows))throw Error('Invalid verification response');const matches=rows.filter(x=>x.id===d.TransactionId&&x.siteCode===d.SiteCode&&x.transactionReference===d.TransactionReference&&x.status==='Complete'&&Number(x.amount)===99);
+    if(matches.length!==1||!Number.isFinite(Date.parse(matches[0].paymentDateUtc)))throw Error('Ozow verification not confirmed');await poCreditExternal({sub,ref:d.TransactionReference,receipt:'ozow:'+d.TransactionId,paidAt:matches[0].paymentDateUtc,initial:true});return res.sendStatus(200);
+  }catch{console.warn('Ozow test notification awaiting reconciliation');return res.sendStatus(503);}
+});
+app.all('/api/ozow/return',(req,res)=>{const ref=req.query.reference;if(!/^PO-OZ-TEST-[a-f0-9]{32}$/.test(typeof ref==='string'?ref:''))return res.sendStatus(400);return res.redirect(303,APP_URL+'/pricing.html?payment=returned&id='+encodeURIComponent(ref));});
+app.get('/api/payment-gateways/status/:id',authRequired,async(req,res)=>{
+  res.set('Cache-Control','no-store');try{const p=await Payment.findOne({m_payment_id:req.params.id,userId:req.user.userId}).lean();if(!p||!/^PO-(PS|OZ)-TEST-/.test(p.m_payment_id))return res.sendStatus(404);return res.json({status:p.status});}catch{return res.sendStatus(500);}
+});
+async function poCancelExternal(userId){
+  const sub=await POExternalSubscription.findById(userId);if(!sub)return null;
+  if(sub.provider==='ozow'){if(sub.state==='pending')throw Error('Bank payment still pending');return 'Bank payments do not renew automatically.';}
+  if(sub.state==='cancelled')return 'Automatic renewal is already cancelled.';
+  if(!sub.subscriptionCode||!poPaystackConfigured())throw Error('Subscription not confirmed');
+  let p=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));
+  if(p.domain!=='test'||p.subscription_code!==sub.subscriptionCode||p.plan?.plan_code!==sub.planCode||Number(p.customer?.id)!==sub.customerId)throw Error('Subscription mismatch');
+  if(!['non-renewing','cancelled','complete'].includes(p.status)){if(!p.email_token)throw Error('Cancellation token missing');await poPS('/subscription/disable','POST',{code:sub.subscriptionCode,token:p.email_token});p=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));}
+  if(!['non-renewing','cancelled','complete'].includes(p.status))throw Error('Cancellation not confirmed');
+  await POExternalSubscription.updateOne({_id:sub._id,subscriptionCode:sub.subscriptionCode},{$set:{state:'cancelled',nextExpectedAt:null}});return 'Automatic renewal cancelled. Your existing paid access remains available until its expiry date.';
+}
+
 app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
   try{
+    const externalMessage=await poCancelExternal(req.user.userId);if(externalMessage)return res.json({message:externalMessage});
     if(!poSandboxEnabled())return res.status(503).json({message:"Sandbox cancellation unavailable."});
     const user=await User.findById(req.user.userId);
     if(!user||String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase())return res.status(403).json({message:"Test learner only."});
@@ -8361,38 +8521,7 @@ app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
     return res.json({message:"Automatic renewal cancelled. Your existing paid access remains available until its expiry date."});
   }catch(e){console.warn("PayFast sandbox cancellation not confirmed");return res.status(502).json({message:"Cancellation could not be confirmed. Contact support and check the PayFast Sandbox dashboard before retrying."});}
 });
-app.post("/api/payfast/initiate", authRequired, async (req, res) => {
-  try {
-    if (!poSandboxEnabled()) return res.status(503).json({message:"Test checkout is not enabled."});
-    const user = await User.findById(req.user.userId);
-    if (!user || user.role !== "learner" || !["learner","practice"].includes(user.accountType) || String(user.email).toLowerCase() !== process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) return res.status(403).json({message:"Checkout is available to the configured test learner only."});
-    if(req.body?.consent !== true)return res.status(400).json({message:"Confirm the recurring test subscription first."});
-    if(Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)>Date.now())return res.status(409).json({message:"Use a fresh test learner without existing paid access to avoid overlapping payments."});
-    const id = "PO-TEST-" + crypto.randomUUID();
-    const now=new Date(), day=Number(poLocalDate(now).slice(-2)), first=poLocalDate(poAnchorMonth(now,day));
-    const session=await mongoose.startSession();
-    try{await session.withTransaction(async()=>{
-      // Serialize checkout creation against account deletion using the same user document.
-      const claimedUser=await User.updateOne({_id:user._id,role:"learner",email:user.email},{$inc:{__v:1}},{session});
-      if(claimedUser.matchedCount!==1)throw Error("Learner account no longer exists");
-      const existing=await PORecurring.findById(user._id).session(session);
-      if(existing)throw Error("RECURRING_EXISTS");
-      await PORecurring.create([{_id:user._id,reference:id,billingDay:day,firstBillingDate:first}],{session});
-      await Payment.create([{userId:user._id,m_payment_id:id,plan:"monthly",amount:PO_PRICE,status:"PENDING"}],{session});
-    });}catch(e){if(e.message==="RECURRING_EXISTS"||e.code===11000)return res.status(409).json({message:"A subscription or checkout already exists. Contact support to reconcile it before creating another."});throw e;}finally{await session.endSession();}
-    const data = {
-      merchant_id:PAYFAST_MERCHANT_ID,merchant_key:PAYFAST_MERCHANT_KEY,
-      return_url:APP_URL+"/pricing.html?payment=returned&id="+encodeURIComponent(id),
-      cancel_url:APP_URL+"/pricing.html?payment=cancelled",
-      notify_url:API_URL+"/api/payfast/itn",
-      email_address:user.email,m_payment_id:id,amount:PO_PRICE.toFixed(2),
-      item_name:"Practice Online Premium monthly (test)",
-      subscription_type:"1",billing_date:first,recurring_amount:PO_PRICE.toFixed(2),frequency:"3",cycles:"0"
-    };
-    data.signature=buildPayfastSignature(data,PAYFAST_PASSPHRASE);
-    return res.json({action:payfastProcessUrl(true),fields:data});
-  } catch(e) { console.error("PayFast initiate:",e.message); return res.status(500).json({message:"Could not start test payment."}); }
-});
+app.post("/api/payfast/initiate", authRequired, (req,res)=>res.status(410).json({message:"PayFast checkout has been retired. Choose Paystack or Ozow."}));
 app.post("/api/payfast/itn", async (req,res) => {
   const reject = (reason, status = 400) => {
     console.warn("PayFast ITN rejected:", reason);
@@ -8460,9 +8589,11 @@ app.get("/api/subscriptions/me", authRequired, async (req, res) => {
     const trialEnd = Date.parse(user.trialEndDate) || 0;
     const active = paidEnd > now;
     const trial = !active && user.trialActive === true && trialEnd > now;
-    const recurring = await PORecurring.findById(user._id).lean();
+    const legacy = await PORecurring.findById(user._id).lean();
+    const external = await POExternalSubscription.findById(user._id).lean();
+    const recurring = external || legacy;
     const latest = await Payment.findOne({userId:user._id,status:"COMPLETE"}).sort({updatedAt:-1,_id:-1}).select("amount m_payment_id updatedAt createdAt").lean();
-    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:String(latest.m_payment_id||"").startsWith("PO-TEST-")}:null});
+    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, paymentProvider:latest?poProviderLabel(latest.m_payment_id):null, automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:poTestReference(latest.m_payment_id),provider:poProviderLabel(latest.m_payment_id)}:null});
   } catch(e) { console.error("Subscription lookup failed",e.message); return res.status(500).json({message:"Could not load subscription details."}); }
 });
 app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
@@ -8474,7 +8605,7 @@ app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
     if (!Number.isSafeInteger(page)||page<1||page>10000) return res.status(400).json({message:"Invalid page."});
     const limit=20;
     const rows=await Payment.find({userId:user._id}).sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit+1).select("m_payment_id amount status createdAt updatedAt").lean();
-    return res.json({page,hasMore:rows.length>limit,payments:rows.slice(0,limit).map(r=>({reference:r.m_payment_id||"",amount:Number.isFinite(Number(r.amount))?Number(r.amount):null,status:r.status||"UNKNOWN",createdAt:r.createdAt||null,recordedAt:r.updatedAt||r.createdAt||null,sandbox:String(r.m_payment_id||"").startsWith("PO-TEST-")}))});
+    return res.json({page,hasMore:rows.length>limit,payments:rows.slice(0,limit).map(r=>({reference:r.m_payment_id||"",amount:Number.isFinite(Number(r.amount))?Number(r.amount):null,status:r.status||"UNKNOWN",createdAt:r.createdAt||null,recordedAt:r.updatedAt||r.createdAt||null,sandbox:poTestReference(r.m_payment_id),provider:poProviderLabel(r.m_payment_id)}))});
   } catch(e) {console.error("Payment history lookup failed",e.message);return res.status(500).json({message:"Could not load payment history."});}
 });
 
