@@ -1773,7 +1773,10 @@ function payfastValidateUrl(testMode) {
 }
 
 function pfEncode(val) {
-  return encodeURIComponent(String(val).trim()).replace(/%20/g, "+");
+  // Match PHP urlencode used by PayFast, including punctuation.
+  return encodeURIComponent(String(val).trim())
+    .replace(/[!'()*~]/g, ch => "%" + ch.charCodeAt(0).toString(16).toUpperCase())
+    .replace(/%20/g, "+");
 }
 
 function buildPayfastSignature(data, passphrase = "") {
