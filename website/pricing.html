@@ -6,6 +6,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 
 <html lang="en">
@@ -223,7 +227,7 @@ h2{font-size:19px;line-height:1.35;color:var(--nav);margin:0}.intro{color:var(--
 .sidebar .nav-heading{flex:1;display:flex;align-items:center;min-height:47px;padding:12px 10px;color:#111;font-weight:600;font-size:12px;text-decoration:none}
 .nav-row.selected .nav-heading span{position:relative}.nav-row.selected .nav-heading span:after{content:'';position:absolute;left:0;bottom:-9px;width:45px;height:3px;background:#f47d45;border-radius:2px}
 .sidebar .nav-disclosure{width:30px;flex:0 0 30px;min-height:40px;padding:0;border:0;background:transparent;display:flex;justify-content:center;align-items:center;cursor:pointer}
-.nav-disclosure span{position:relative;display:block;width:20px;height:18px;transition:transform .15s ease}.nav-disclosure span:before{content:'';position:absolute;top:2px;left:4px;width:2px;height:15px;background:#183b52}.nav-disclosure span:after{content:'';position:absolute;top:2px;left:6px;width:13px;height:15px;background:#f4a680;clip-path:polygon(0 0,100% 50%,0 100%)}.nav-disclosure[aria-expanded=true] span{transform:rotate(90deg)}
+
 .nav-children{padding:5px 0 9px}.sidebar .nav-child{display:block;padding:10px 15px;min-height:35px;font-size:11px;color:#111827;text-decoration:none}.sidebar .nav-child:hover{background:#e9ebee}.nav-children[hidden]{display:none}
 .nav-bottom{border-top:1px solid #d5ddea;margin-top:22px;padding-top:5px}.nav-bottom #signOut,.nav-bottom #signInLink{display:block;width:100%;border:0;background:transparent;text-align:left;padding:10px;font-size:12px;font-weight:600;color:#111;text-decoration:none;cursor:pointer}.nav-bottom [hidden]{display:none!important}
 .main{padding:32px clamp(22px,4vw,62px) 65px;min-width:0}.content{max-width:1080px;margin:0 auto}
@@ -357,11 +361,7 @@ h2{font-size:19px;line-height:1.35;color:var(--nav);margin:0}.intro{color:var(--
 </style>
 
 <style id="po-footer-bottom-row-removed">.po-site-footer .po-footer-inner{padding-bottom:17px!important}.po-site-footer{padding-bottom:0!important}</style>
-<style id="po-direct-navigation-triangles">
-.sidebar .po-nav-row > button[data-portal-tab="home"], .sidebar .nav-heading[href="learning-content.html#home"], .sidebar a[href="cancel-subscription.html"].po-cancel-link, .sidebar a[href="cancel-subscription.html"].nav-child {position:relative!important;padding-right:36px!important;}
-.sidebar .po-direct-triangle{display:block!important;position:absolute!important;right:5px!important;top:50%!important;transform:translateY(-50%)!important;width:20px!important;height:18px!important;flex:none!important;margin:0!important;padding:0!important;pointer-events:none!important;}
-.sidebar.po-disclosure-sidebar .po-direct-triangle{right:7px!important;}
-</style>
+
 <style id="po-custom-navigation-icons">
 .sidebar .nav-heading{display:flex;align-items:center;gap:10px;min-width:0}
 .sidebar .nav-heading > .po-sidebar-icon,.sidebar .po-custom-icon{display:block!important;width:19px!important;height:19px!important;flex:0 0 19px!important;object-fit:contain;align-self:center;margin:0!important;padding:0!important;pointer-events:none}
@@ -474,6 +474,14 @@ html body .main .plan #poCheckout:disabled{opacity:.52;cursor:not-allowed}
 </style>
 </head>
 <body>
+<script id="po-session-reader">
+window.poReadPricingToken = function(){
+ for(const store of [()=>localStorage,()=>sessionStorage]){
+  try{const value=store().getItem('token');if(value && value.trim() && !['null','undefined'].includes(value.trim()))return value.trim();}catch(e){}
+ }
+ return null;
+};
+</script>
 <header aria-label="Practice Online header" class="po-topbar">
 <div class="po-topbar-inner">
 <div class="po-account-left">
@@ -492,21 +500,15 @@ html body .main .plan #poCheckout:disabled{opacity:.52;cursor:not-allowed}
 </div>
 </header>
 <div class="app">
-<aside aria-label="Learner navigation" class="sidebar" id="sidebar"><nav><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#home"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071308/home-4_asvl2u.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Home</span><svg class="po-direct-triangle" viewBox="0 0 20 18" width="20" height="18" aria-hidden="true" focusable="false"><path fill="#183b52" d="M4 2h2v15H4z"/><path fill="#f4a680" d="M6 2l13 7.5L6 17z"/></svg></a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#quizzes"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="14" height="17" rx="1.5"/><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg><span>Quizzes</span></a><button aria-controls="nav-quizzes" aria-expanded="false" aria-label="Expand or collapse Quizzes" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-quizzes"><a class="nav-child" href="learning-content.html?practice=all#quizzes">All Practice</a><a class="nav-child" href="learning-content.html?practice=foundation#quizzes">Foundation</a><a class="nav-child" href="learning-content.html?practice=advanced#quizzes">Advanced</a><a class="nav-child" href="learning-content.html?practice=exam_style#quizzes">Exam-Style Practice</a><a class="nav-child" href="dynamic-practice.html">Dynamic Practice</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#grade-challenge"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797079361/challenge_nqhvqc.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Grade Challenge</span></a><button aria-controls="nav-grade-challenge" aria-expanded="false" aria-label="Expand or collapse Grade Challenge" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-grade-challenge"><a class="nav-child" href="learning-content.html#grade-challenge">Available Challenges</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#results"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h9M7 12h6M7 16h8"/></svg><span>Results</span></a><button aria-controls="nav-results" aria-expanded="false" aria-label="Expand or collapse Results" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-results"><a class="nav-child" href="learning-content.html#results">All Results</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#announcements"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071146/announcement-megaphone_kdxlt7.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Announcement</span></a><button aria-controls="nav-announcements" aria-expanded="false" aria-label="Expand or collapse Announcement" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-announcements"><a class="nav-child" href="learning-content.html#announcements">All Announcements</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#support"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.5-2 3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg><span>Support</span></a><button aria-controls="nav-support" aria-expanded="false" aria-label="Expand or collapse Support" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-support"><a class="nav-child" href="learning-content.html#support">Get Support</a></div></div>
-<div class="nav-section"><div class="nav-row selected"><a aria-current="page" class="nav-heading" href="pricing.html"><img class="po-sidebar-icon po-custom-icon po-tag-left" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Pricing</span></a></div><a class="po-subscription-link" href="my-subscription.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h4"/></svg><span>My Subscription</span></a><a class="po-subscription-link" href="payment-history.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8M8 16h4"/></svg><span>Payment History</span></a><a class="nav-child" href="cancel-subscription.html" style="display:flex;align-items:center;gap:9px"><svg width="17" height="17" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h3M15 12l4 4m0-4-4 4"/></svg>Cancel subscription</a></div></nav><div class="nav-bottom"><div class="nav-section po-account-position"><div class="nav-row"><a class="nav-heading" href="learning-content.html#profile"><img class="po-sidebar-icon po-account-avatar" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true" width="19" height="19"><span data-po-account-label>My account</span></a><button aria-controls="nav-profile" aria-expanded="false" aria-label="Expand or collapse Profile" class="nav-disclosure" type="button"><span aria-hidden="true"></span></button></div><div class="nav-children" hidden="" id="nav-profile"><a class="nav-child" href="learning-content.html#profile">My Profile</a></div></div><a hidden="" href="login.html?next=pricing.html" id="signInLink">Sign in</a><button hidden="" id="signOut" type="button">Sign Out</button></div></aside>
+<button type="button" class="po-mobile-backdrop" id="poMobileBackdrop" aria-label="Close navigation" tabindex="-1" hidden></button>
+<aside aria-label="Learner navigation" class="sidebar" id="sidebar"><nav><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#home"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071308/home-4_asvl2u.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Home</span><img class="po-next-direct" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#quizzes"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="14" height="17" rx="1.5"/><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg><span>Quizzes</span></a><button aria-controls="nav-quizzes" aria-expanded="false" aria-label="Expand or collapse Quizzes" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-quizzes"><a class="nav-child" href="learning-content.html?practice=all#quizzes">All Practice</a><a class="nav-child" href="learning-content.html?practice=foundation#quizzes">Foundation</a><a class="nav-child" href="learning-content.html?practice=advanced#quizzes">Advanced</a><a class="nav-child" href="learning-content.html?practice=exam_style#quizzes">Exam-Style Practice</a><a class="nav-child" href="dynamic-practice.html">Dynamic Practice</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#grade-challenge"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797079361/challenge_nqhvqc.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Grade Challenge</span></a><button aria-controls="nav-grade-challenge" aria-expanded="false" aria-label="Expand or collapse Grade Challenge" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-grade-challenge"><a class="nav-child" href="learning-content.html#grade-challenge">Available Challenges</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#results"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h9M7 12h6M7 16h8"/></svg><span>Results</span></a><button aria-controls="nav-results" aria-expanded="false" aria-label="Expand or collapse Results" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-results"><a class="nav-child" href="learning-content.html#results">All Results</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#announcements"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071146/announcement-megaphone_kdxlt7.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Announcement</span></a><button aria-controls="nav-announcements" aria-expanded="false" aria-label="Expand or collapse Announcement" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-announcements"><a class="nav-child" href="learning-content.html#announcements">All Announcements</a></div></div><div class="nav-section"><div class="nav-row"><a class="nav-heading" href="learning-content.html#support"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.5-2 3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg><span>Support</span></a><button aria-controls="nav-support" aria-expanded="false" aria-label="Expand or collapse Support" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-support"><a class="nav-child" href="learning-content.html#support">Get Support</a></div></div>
+<div class="nav-section"><div class="nav-row selected"><a aria-current="page" class="nav-heading" href="pricing.html"><img class="po-sidebar-icon po-custom-icon po-tag-left" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span>Pricing</span></a><button aria-controls="nav-pricing" aria-expanded="true" aria-label="Expand or collapse Pricing" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" id="nav-pricing"><a class="nav-child" href="my-subscription.html">My Subscription</a><a class="nav-child" href="payment-history.html">Payment History</a><a class="nav-child" href="cancel-subscription.html">Cancel Subscription</a></div></div></nav><div class="nav-bottom"><div class="nav-section po-account-position"><div class="nav-row"><a class="nav-heading" href="learning-content.html#profile"><img class="po-sidebar-icon po-account-avatar" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true" width="19" height="19"><span data-po-account-label>My account</span></a><button aria-controls="nav-profile" aria-expanded="false" aria-label="Expand or collapse Profile" class="nav-disclosure" type="button"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div class="nav-children" hidden="" id="nav-profile"><a class="nav-child" href="learning-content.html#profile">My Profile</a></div></div><button id="signOut" type="button"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797358482/sign-out_ljzosv.svg" alt="" aria-hidden="true" width="19" height="19"><span>Sign Out</span></button></div></aside>
 <main class="main"><div class="content">
 <div class="po-page-heading" style="--page-accent:#B34663"><span class="po-page-icon" aria-hidden="true"><img alt="" aria-hidden="true" class="po-page-symbol po-page-tag" decoding="async" height="24" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" width="24"/></span><div><h2>Pricing</h2><p>Choose the plan that works best for you.</p></div></div>
 <section aria-label="Choose a plan" class="plans"><article class="plan" data-plan="access"><div class="plan-head"><h3>Free Trial</h3></div><div class="plan-body"><p class="price"><span class="price-amount">R0</span><small class="period-note">7-day free trial</small><small class="period-note" id="poTrialCountdown" role="status" aria-live="polite" hidden></small></p><ul class="plan-features"><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Limited to Standard quizzes only</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Foundation questions and limited Advanced questions</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Dynamic Practice: limited to 5 questions per session</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-locked" aria-hidden="true"></span></span><span class="feature-name">Tests and exams are not available</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Download Questions and Memos for Standard quizzes only</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">View your results and track your progress</span></li></ul><a class="btn btn-outline" href="learning-content.html">Go to quizzes</a></div></article><article class="plan" data-plan="advanced"><div class="plan-head"><h3>Premium</h3></div><div class="plan-body"><p class="price"><span class="price-amount">R99</span><small class="period-note">per month</small></p><ul class="plan-features"><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">All Standard and Premium quizzes</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Foundation and Advanced quizzes</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Choose any available number of dynamic questions</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Exam-style Practice, tests, exams and Grade Challenges</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">Download all available Questions and Memos</span></li><li><span class="feature-icon-box"><span class="po-plan-lock is-unlocked" aria-hidden="true"></span></span><span class="feature-name">View your results and track your progress</span></li></ul><div class="po-checkout-area">
-<fieldset id="poGatewayOptions" aria-describedby="poGatewayDescription" disabled>
-<legend>Choose a payment method</legend>
-<div class="po-method-list">
-<label class="po-method"><input type="radio" name="poGateway" value="paystack" disabled><span class="po-method-name">Debit or credit card<small class="po-method-unavailable">Not available</small></span><span class="po-provider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M6 15h4"/></svg><span>Paystack</span></span></label>
-<label class="po-method"><input type="radio" name="poGateway" value="ozow" disabled><span class="po-method-name">Direct bank payment<small class="po-method-unavailable">Not available</small></span><span class="po-provider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5H3zM5 19h14M3 21h18M7 11v6m5-6v6m5-6v6"/></svg><span>Ozow</span></span></label>
-</div>
-<p id="poGatewayDescription" aria-live="polite">Select an available payment method.</p>
-</fieldset>
-<button class="btn btn-primary" type="button" id="poCheckout" disabled>Continue to payment</button>
-<p id="poCheckoutSecurity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Secure test payment</p>
+<p id="poGatewayDescription" hidden>Renews monthly. Cancel anytime.</p>
+<button class="btn btn-primary" type="button" id="poCheckout" disabled>Subscribe with Paystack</button>
+<p id="poCheckoutSecurity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Secure payments powered by Paystack</p>
 <p id="poPaymentNotice" role="status" aria-live="polite" hidden></p>
 </div></div></article></section><section aria-live="polite" class="selection-panel" hidden="hidden" id="selectionPanel"><strong id="selectionHeading">Access · Free trial</strong><p id="selectionText">R0 for the 7-day free trial.</p><div class="selection-actions"><button class="btn btn-primary" id="copyPlan" type="button">Copy plan details</button><a class="btn btn-outline" href="learning-content.html">Back to learner portal</a></div></section>
 <section aria-label="Plan comparison" id="comparison">
@@ -545,15 +547,28 @@ html body .main .plan #poCheckout:disabled{opacity:.52;cursor:not-allowed}
   const toggle=document.getElementById('menuToggle');
   const mobile=window.matchMedia('(max-width:800px)');
   const sidebar=document.getElementById('sidebar');
-  function updateToggle(){toggle.setAttribute('aria-expanded',String(mobile.matches?root.classList.contains('nav-open'):!root.classList.contains('nav-hidden')));}
-  toggle.addEventListener('click',()=>{root.classList.toggle(mobile.matches?'nav-open':'nav-hidden');updateToggle();});
+  const backdrop=document.getElementById('poMobileBackdrop');
+  function updateToggle(){
+    const open=mobile.matches&&root.classList.contains('nav-open');
+    toggle.setAttribute('aria-expanded',String(mobile.matches?open:!root.classList.contains('nav-hidden')));
+    document.body.classList.toggle('po-mobile-menu-open',open);
+    backdrop.hidden=!open;
+    sidebar.inert=mobile.matches?!open:root.classList.contains('nav-hidden');
+  }
+  function closeMobile(){if(!mobile.matches||!root.classList.contains('nav-open'))return;root.classList.remove('nav-open');updateToggle();toggle.focus();}
+  backdrop.addEventListener('click',closeMobile);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobile();});
+  toggle.addEventListener('click',()=>{root.classList.toggle(mobile.matches?'nav-open':'nav-hidden');updateToggle();if(mobile.matches&&root.classList.contains('nav-open'))sidebar.querySelector('a')?.focus();});
   mobile.addEventListener('change',()=>{root.classList.remove('nav-open','nav-hidden');updateToggle();});
   document.querySelectorAll('.nav-disclosure').forEach(button=>button.addEventListener('click',()=>{const visible=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!visible));const target=document.getElementById(button.getAttribute('aria-controls'));if(target)target.hidden=visible;}));
   sidebar.addEventListener('click',event=>{if(mobile.matches&&event.target.closest('a')){root.classList.remove('nav-open');updateToggle();}});
-  const token=localStorage.getItem('token');
-  const signIn=document.getElementById('signInLink');
+  updateToggle();
+  const token=window.poReadPricingToken();
   const signOut=document.getElementById('signOut');
-  if(token){signOut.hidden=false;signIn.hidden=true;}else{signIn.hidden=false;signOut.hidden=true;}
+  function syncSessionMenu(){signOut.hidden=false;}
+  syncSessionMenu();
+  window.addEventListener('pageshow',()=>{if(window.poReadPricingToken()!==token){location.reload();return;}syncSessionMenu();});
+  window.addEventListener('storage',e=>{if(e.key==='token'||e.key===null){if(window.poReadPricingToken()!==token)location.reload();else syncSessionMenu();}});
   signOut.addEventListener('click',()=>{for(const key of ['token','username','me_cache','user','role'])localStorage.removeItem(key);try{sessionStorage.clear();}catch(e){}location.href='index.html';});
   if(token){
     fetch('https://api.practiceonline.co.za/api/profile/me',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
@@ -632,24 +647,22 @@ body{font-family:Inter,Arial,sans-serif}
 </style>
 <script>
 (()=>{
-const btn=document.getElementById('poCheckout'),notice=document.getElementById('poPaymentNotice'),options=document.getElementById('poGatewayOptions'),description=document.getElementById('poGatewayDescription'),security=document.getElementById('poCheckoutSecurity');
-const api='https://api.practiceonline.co.za',token=localStorage.getItem('token'),headers={Authorization:'Bearer '+token};
+const btn=document.getElementById('poCheckout'),notice=document.getElementById('poPaymentNotice'),description=document.getElementById('poGatewayDescription'),security=document.getElementById('poCheckoutSecurity');
+const api='https://api.practiceonline.co.za',token=window.poReadPricingToken(),headers={Authorization:'Bearer '+token};
 const say=t=>{notice.hidden=!t;notice.textContent=t||'';};
 let available=null,busy=false;
 const q=new URLSearchParams(location.search),returned=q.get('payment')==='returned'&&!!token&&!!q.get('id');
-function selection(){const el=options.querySelector('input:checked:not(:disabled)');return el?.value||'';}
 function render(){
- if(!token){options.hidden=true;security.hidden=true;btn.disabled=false;btn.textContent='Sign in to continue';return;}
- if(busy){options.disabled=true;btn.disabled=true;btn.textContent='Please wait…';return;}
- if(available?.active||available?.blocked){options.hidden=true;security.hidden=true;btn.disabled=false;btn.textContent='Manage subscription';return;}
- options.hidden=false;security.hidden=false;options.disabled=!available;
- const provider=selection();btn.disabled=!provider;btn.textContent=provider==='paystack'?'Continue to Paystack':provider==='ozow'?'Continue to Ozow':'Continue to payment';
- description.textContent=provider==='paystack'?'R99 per month. Your subscription renews automatically until you cancel.':provider==='ozow'?'R99 for one calendar month. Renew manually when your access ends.':'Select an available payment method.';
+ description.hidden=true;security.hidden=true;
+ if(!token){btn.disabled=false;btn.textContent='Sign in to continue';return;}
+ if(busy){btn.disabled=true;btn.textContent='Please wait…';return;}
+ if(available?.active||available?.blocked){btn.disabled=false;btn.textContent='Manage subscription';return;}
+ btn.disabled=available?.paystack!==true;btn.textContent='Subscribe with Paystack';
+ security.hidden=btn.disabled;description.hidden=btn.disabled;
 }
-async function refresh(){if(!token){render();return;}try{const r=await fetch(api+'/api/payment-gateways',{headers,cache:'no-store'});if(!r.ok)throw Error('Payment options are unavailable.');available=await r.json();const prior=selection();for(const el of options.querySelectorAll('input')){el.disabled=available[el.value]!==true;el.checked=false;}const enabled=[...options.querySelectorAll('input:not(:disabled)')];const first=enabled.find(el=>el.value===prior)||enabled[0];if(first)first.checked=true;if(!first&&!available.active&&!available.blocked&&!returned)say('Test payments are not enabled for this account.');}catch(e){available=null;for(const el of options.querySelectorAll('input')){el.disabled=true;el.checked=false;}say(e.message);}render();}
-options.addEventListener('change',render);
-btn.addEventListener('click',async()=>{if(busy)return;if(!token){location.href='login.html?next=pricing.html';return;}if(available?.active||available?.blocked){location.href='my-subscription.html';return;}const provider=selection();if(!provider)return;const message=provider==='paystack'?'Start a test card subscription for R99 each month until cancelled? No real money is charged in Paystack test mode.':'Start a once-off R99 Ozow staging payment? Renew manually after one calendar month.';if(!confirm(message))return;busy=true;say('');render();try{const r=await fetch(api+'/api/payment-gateways/initiate',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({provider,consent:true})});const d=await r.json();if(!r.ok)throw Error(d.message||'Payment unavailable');const u=new URL(d.url);if(u.protocol!=='https:'||u.username||u.password||u.port||(provider==='paystack'?u.hostname!=='checkout.paystack.com':u.hostname!=='stagingpay.ozow.com'))throw Error('Invalid test checkout');location.assign(u.href);}catch(e){busy=false;say(e.message);await refresh();}});
-async function check(){if(!returned)return;busy=true;render();say('Checking payment. Please do not pay again.');for(let i=0;i<15;i++){try{const r=await fetch(api+'/api/payment-gateways/status/'+encodeURIComponent(q.get('id')),{headers,cache:'no-store'});const d=await r.json();if(r.ok&&d.status==='COMPLETE'){localStorage.removeItem('me_cache');busy=false;say('Test payment verified. Premium is active.');await refresh();return;}}catch{}await new Promise(resolve=>setTimeout(resolve,3000));}busy=false;await refresh();say('Payment is not yet verified. Check Payment History or contact support before paying again.');options.hidden=true;security.hidden=true;btn.disabled=false;btn.textContent='View payment history';btn.addEventListener('click',e=>{e.stopImmediatePropagation();location.href='payment-history.html';},true);}
+async function refresh(){if(!token){render();return;}try{const r=await fetch(api+'/api/payment-gateways',{headers,cache:'no-store'});if(!r.ok)throw Error('Payment options are unavailable.');available=await r.json();if(!available.paystack&&!available.active&&!available.blocked&&!returned)say('Test payments are not enabled for this account.');}catch(e){available=null;say(e.message);}render();}
+btn.addEventListener('click',async()=>{if(busy)return;if(!token){location.href='login.html?next=pricing.html';return;}if(available?.active||available?.blocked){location.href='my-subscription.html';return;}if(available?.paystack!==true)return;if(!confirm('Start a test card subscription for R99? No real money is charged in Paystack test mode. The billing interval is determined by the configured test plan.'))return;busy=true;say('');render();try{const r=await fetch(api+'/api/payment-gateways/initiate',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({provider:'paystack',consent:true})});const d=await r.json();if(!r.ok)throw Error(d.message||'Payment unavailable');const u=new URL(d.url);if(u.protocol!=='https:'||u.username||u.password||u.port||u.hostname!=='checkout.paystack.com')throw Error('Invalid test checkout');location.assign(u.href);}catch(e){busy=false;say(e.message);await refresh();}});
+async function check(){if(!returned)return;busy=true;render();say('Checking payment. Please do not pay again.');for(let i=0;i<15;i++){try{const r=await fetch(api+'/api/payment-gateways/status/'+encodeURIComponent(q.get('id')),{headers,cache:'no-store'});const d=await r.json();if(r.ok&&d.status==='COMPLETE'){localStorage.removeItem('me_cache');busy=false;say('Test payment verified. Premium is active.');await refresh();return;}}catch{}await new Promise(resolve=>setTimeout(resolve,3000));}busy=false;await refresh();say('Payment is not yet verified. Check Payment History or contact support before paying again.');description.hidden=true;security.hidden=true;btn.disabled=false;btn.textContent='View payment history';btn.addEventListener('click',e=>{e.stopImmediatePropagation();location.href='payment-history.html';},true);}
 if(returned){busy=true;render();}refresh().then(check);
 })();
 </script>
@@ -657,7 +670,7 @@ if(returned){busy=true;render();}refresh().then(check);
 <script id="po-trial-countdown-script">
 (()=>{
  const label=document.getElementById('poTrialCountdown');
- const token=localStorage.getItem('token');
+ const token=window.poReadPricingToken();
  if(!label||!token)return;
  let profile=null;
  function render(){
@@ -683,7 +696,7 @@ if(returned){busy=true;render();}refresh().then(check);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 })();
 </script>
-</body>
+
 <style id="po-consistent-banner-spacing">
 
 html body .po-page-heading{min-height:64px!important;margin-top:0!important;margin-bottom:20px!important;padding:12px 18px!important;gap:12px!important;}
@@ -715,7 +728,7 @@ html body .po-attempt-sidebar .po-aside-footer{margin:0!important;padding:0!impo
 html body .po-attempt-sidebar .po-aside-footer > .po-aside-group{margin:0 0 3px!important;padding:0!important;}
 html body .po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin:0!important;height:48px!important;min-height:48px!important;}
 </style>
-</html>
+
 
 <style id="po-shared-navigation-typography">
 html body .sidebar, html body .po-attempt-sidebar,
@@ -760,3 +773,67 @@ html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html 
 </style>
 
 <style id="po-subscription-nav">html body :is(.sidebar,.po-attempt-sidebar) a.po-subscription-link{display:flex!important;align-items:center!important;gap:9px!important;min-height:42px!important;padding:8px 12px 8px 24px!important;font:400 12px/1.5 Inter,sans-serif!important;color:#111827!important;text-decoration:none!important;box-sizing:border-box!important;white-space:normal!important}html body :is(.sidebar,.po-attempt-sidebar) a.po-subscription-link svg{width:17px!important;height:17px!important;flex:0 0 17px;color:#1b1648}html body a.po-subscription-link[aria-current="page"]{text-decoration:underline!important;background:#e5eaf4;border-radius:4px}</style>
+<style id="po-paystack-only-clean-navigation">
+html body .sidebar{padding:10px 12px!important}
+html body .sidebar .nav-row{height:44px!important;min-height:44px!important;border-radius:4px!important}
+html body .sidebar .nav-row>.nav-heading{padding:8px 10px!important;min-height:44px!important;gap:12px!important;font-weight:400!important;position:relative;min-width:0;text-decoration:none!important}
+html body .sidebar .nav-row.selected .nav-heading span:after{display:none!important}
+html body .sidebar .nav-disclosure{width:28px;flex:0 0 28px;min-height:44px}
+html body .sidebar .po-next-arrow,html body .sidebar .po-next-direct{width:12px;height:12px;object-fit:contain;display:block;flex:none;pointer-events:none;transition:transform .15s ease}
+html body .sidebar .nav-disclosure[aria-expanded=true] .po-next-arrow{transform:rotate(90deg)}
+html body .sidebar .po-next-direct{margin-left:auto;margin-right:0}
+html body .sidebar .nav-children{padding:2px 0 5px!important}
+html body .sidebar .nav-children .nav-child{display:block!important;box-sizing:border-box;padding:9px 10px 9px 41px!important;min-height:36px!important;font:400 12px/1.5 Inter,Arial,sans-serif!important;color:#111827!important;text-decoration:none!important;border-radius:4px;white-space:normal!important}
+html body .sidebar .nav-child[aria-current=page]{background:#dce7f5!important}
+html body .sidebar .nav-bottom #signOut,html body .sidebar .nav-bottom #signInLink{font-weight:400!important;height:44px!important;min-height:44px!important}
+#poGatewayDescription{min-height:0;margin:8px 0 10px;text-align:center;font-size:12px}
+#poGatewayDescription[hidden]{display:none!important}
+@media(min-width:801px){html body .app.nav-hidden{grid-template-columns:minmax(0,1fr)!important}html body .app.nav-hidden>.sidebar{display:none!important}html body .app.nav-hidden>.main{grid-column:1!important}}
+@media(prefers-reduced-motion:reduce){html body .sidebar .po-next-arrow{transition:none}}
+</style>
+<style id="po-mobile-drawer-final">
+.po-mobile-backdrop{display:none}
+@media(max-width:800px){
+ html body.po-mobile-menu-open{overflow:hidden!important;overscroll-behavior:none}
+ html body .app>.sidebar{display:flex!important;flex-direction:column;position:fixed!important;inset:0 auto 0 0!important;width:min(78vw,340px)!important;height:100dvh!important;max-height:100dvh!important;min-height:0!important;z-index:102!important;overflow-y:auto!important;overscroll-behavior:contain;box-shadow:none!important;background:#eff1f3!important;padding: max(14px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))!important;transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility .22s;}
+ html body .app.nav-open>.sidebar{transform:translateX(0);visibility:visible;box-shadow:5px 0 24px #0003!important}
+ html body .po-mobile-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:101;background:rgba(15,18,30,.43);border:0;padding:0;width:100%;height:100%;}
+ html body .sidebar nav{flex:0 0 auto;min-width:0}
+ html body .sidebar .nav-row{height:48px!important;min-height:48px!important;border-radius:5px!important}
+ html body .sidebar .nav-row>.nav-heading{min-height:48px!important;padding:10px!important;gap:12px!important;font-size:14px!important}
+ html body .sidebar .nav-heading>span{font-size:14px!important;font-weight:400!important}
+ html body .sidebar .nav-disclosure{width:44px;flex-basis:44px;min-height:48px}
+ html body .sidebar .nav-children .nav-child{font-size:13px!important;min-height:42px!important;padding-left:41px!important}
+ html body .sidebar .nav-bottom{margin-top:auto!important;padding-top:12px!important;border-top:1px solid #d5ddea!important}
+ html body .sidebar .nav-bottom #signInLink:not([hidden]){border:1px solid #1b1648!important;border-radius:5px;background:#1b1648!important;color:white!important;text-align:center;margin-top:8px!important;font-size:14px!important}
+ html body .sidebar .nav-row.selected{background:#dce7f5!important}
+ html body .app>.main{min-width:0}
+}
+@media(prefers-reduced-motion:reduce){html body .app>.sidebar{transition:none!important}}
+</style>
+<style id="po-signout-matching-navigation">
+html body .sidebar .nav-bottom #signOut:not([hidden]){display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;padding:8px 10px!important;margin:0!important;width:100%;height:44px!important;min-height:44px!important;border:0!important;border-radius:4px!important;background:transparent!important;color:#111827!important;text-align:left!important;font:400 13px/18px Inter,Arial,sans-serif!important;box-shadow:none!important;}
+html body .sidebar .nav-bottom #signOut:not([hidden]):hover{background:#e9ebee!important;}
+html body .sidebar .nav-bottom #signOut[hidden]{display:none!important;}
+@media(max-width:800px){html body .sidebar .nav-bottom #signOut:not([hidden]){height:48px!important;min-height:48px!important;padding:10px!important;font-size:14px!important;border-radius:5px!important;}}
+</style>
+<style id="po-auth-row-final">
+html body .sidebar .nav-bottom :is(#signInLink,#signOut):not([hidden]){display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;padding:8px 10px!important;margin:0!important;width:100%!important;height:44px!important;min-height:44px!important;border:0!important;border-radius:4px!important;background:transparent!important;color:#111827!important;text-align:left!important;font:400 13px/18px Inter,Arial,sans-serif!important;box-shadow:none!important;text-decoration:none!important}
+html body .sidebar .nav-bottom :is(#signInLink,#signOut):not([hidden]):hover{background:#e9ebee!important}
+html body .sidebar .nav-bottom :is(#signInLink,#signOut)[hidden]{display:none!important}
+html body .sidebar .nav-bottom .po-signin-icon{transform:scaleX(-1)}
+@media(max-width:800px){html body .sidebar .nav-bottom :is(#signInLink,#signOut):not([hidden]){height:48px!important;min-height:48px!important;padding:10px!important;font-size:14px!important}}
+</style>
+<style id="po-sidebar-width-refinement">
+/* Keep navigation labels comfortably on one line. */
+@media (min-width:801px){
+ html body .app:not(.nav-hidden){grid-template-columns:280px minmax(0,1fr)!important;}
+}
+html body .sidebar .nav-row>.nav-heading{flex:1 1 auto;min-width:0!important;}
+html body .sidebar .nav-heading>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+@media (max-width:800px){
+ html body .app>.sidebar{width:min(max(280px,78vw),340px,calc(100vw - 24px))!important;}
+}
+</style>
+</body>
+</html>
