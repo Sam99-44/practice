@@ -8396,7 +8396,23 @@ async function poOzStart(reference) {
 }
 function poLearnerTest(user){return !!user&&user.role==='learner'&&['learner','practice'].includes(user.accountType)&&user.emailVerified===true&&String(user.email).toLowerCase()===poTestEmail();}
 app.get('/api/payment-gateways',authRequired,async(req,res)=>{
-  res.set('Cache-Control','no-store');try{const u=await User.findById(req.user.userId);const s=await POExternalSubscription.findById(req.user.userId).lean();const old=await PORecurring.findById(req.user.userId).lean();const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();return res.json({paystack:poLearnerTest(u)&&poGatewayEnabled('paystack'),ozow:poLearnerTest(u)&&poGatewayEnabled('ozow'),test:true,active,blocked:!!(s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled')});}catch{res.status(500).json({message:'Could not check payment options.'});}
+  res.set('Cache-Control','no-store');try{const u=await User.findById(req.user.userId);
+  console.info('[PaymentGateways] Paystack test eligibility:', JSON.stringify({
+    enabledFlag: poEnv('PAYSTACK_ENABLED') === 'true',
+    testMode: poEnv('PAYSTACK_MODE') === 'test',
+    testSecretKeyFormat: /^sk_test_/.test(poEnv('PAYSTACK_SECRET_KEY')),
+    planCodeFormat: /^PLN_[a-z0-9]+$/i.test(poEnv('PAYSTACK_PLAN_CODE')),
+    appUrlConfigured: !!APP_URL,
+    apiUrlConfigured: !!API_URL,
+    testEmailConfigured: !!poTestEmail(),
+    learnerFound: !!u,
+    learnerRole: u?.role === 'learner',
+    learnerAccountType: ['learner','practice'].includes(u?.accountType),
+    emailVerified: u?.emailVerified === true,
+    testEmailMatches: !!u && !!poTestEmail() && String(u.email).toLowerCase() === poTestEmail(),
+    paystackAvailable: poLearnerTest(u) && poGatewayEnabled('paystack')
+  }));
+  const s=await POExternalSubscription.findById(req.user.userId).lean();const old=await PORecurring.findById(req.user.userId).lean();const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();return res.json({paystack:poLearnerTest(u)&&poGatewayEnabled('paystack'),ozow:poLearnerTest(u)&&poGatewayEnabled('ozow'),test:true,active,blocked:!!(s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled')});}catch{res.status(500).json({message:'Could not check payment options.'});}
 });
 app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
   const provider=req.body?.provider;if(!['paystack','ozow'].includes(provider)||!poGatewayEnabled(provider))return res.status(503).json({message:'This test payment method is not enabled.'});
