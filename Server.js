@@ -8297,20 +8297,73 @@ function addOneSouthAfricanCalendarMonth(value) {
   return new Date(local.getTime() - offset);
 }
 const poSandboxEnabled = () => PAYFAST_MODE && process.env.PAYFAST_ENABLE_SANDBOX === "true" && !!PAYFAST_MERCHANT_ID && !!PAYFAST_MERCHANT_KEY && !!PAYFAST_PASSPHRASE && !!APP_URL && !!API_URL && !!process.env.PAYFAST_TEST_EMAIL;
+// One sandbox subscription per learner; pending checkout requires reconciliation before retry.
+const PORecurring = mongoose.models.PORecurring || mongoose.model("PORecurring", new mongoose.Schema({
+  _id: mongoose.Schema.Types.ObjectId, reference: {type:String,required:true},
+  token: {type:String,select:false}, state: {type:String,enum:["pending","active","cancelled"],default:"pending"},
+  billingDay: Number, firstBillingDate: String, nextExpectedAt: Date
+}, {timestamps:true}));
+const PORecurringReceipt = mongoose.models.PORecurringReceipt || mongoose.model("PORecurringReceipt", new mongoose.Schema({
+  _id: String, userId: mongoose.Schema.Types.ObjectId
+}, {timestamps:true}));
+function poAnchorMonth(value, day) {
+  const offset=7200000, local=new Date(new Date(value).getTime()+offset);
+  local.setUTCDate(1); local.setUTCMonth(local.getUTCMonth()+1);
+  const last=new Date(local);last.setUTCMonth(last.getUTCMonth()+1,0);
+  local.setUTCDate(Math.min(day,last.getUTCDate()));return new Date(local.getTime()-offset);
+}
+function poLocalDate(value){return new Date(new Date(value).getTime()+7200000).toISOString().slice(0,10);}
+async function poSubscriptionApi(token, action, method) {
+  if(!poSandboxEnabled() || !/^[a-f0-9-]{36}$/i.test(token)) throw Error("Invalid sandbox subscription");
+  const headers={"merchant-id":PAYFAST_MERCHANT_ID,version:"v1",timestamp:new Date(Date.now()+7200000).toISOString().slice(0,19)+"+02:00"};
+  const fields={...headers,passphrase:PAYFAST_PASSPHRASE};
+  headers.signature=crypto.createHash("md5").update(Object.keys(fields).sort().map(k=>k+"="+pfEncode(fields[k])).join("&")).digest("hex");
+  const response=await fetch("https://api.payfast.co.za/subscriptions/"+encodeURIComponent(token)+"/"+action+"?testing=true",{method,headers,signal:AbortSignal.timeout(15000),redirect:"error"});
+  const data=await response.json();
+  if(!response.ok||data.status!=="success"||Number(data.code)!==200)throw Error("PayFast subscription request not confirmed");
+  return data.data?.response;
+}
+app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
+  try{
+    if(!poSandboxEnabled())return res.status(503).json({message:"Sandbox cancellation unavailable."});
+    const user=await User.findById(req.user.userId);
+    if(!user||String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase())return res.status(403).json({message:"Test learner only."});
+    const sub=await PORecurring.findById(user._id).select("+token");
+    if(!sub||!sub.token)return res.status(409).json({message:"No verified recurring subscription to cancel."});
+    if(sub.state!=="cancelled"){
+      const before=await poSubscriptionApi(sub.token,"fetch","GET");
+      if(String(before?.status_text).toUpperCase()!=="CANCELLED")await poSubscriptionApi(sub.token,"cancel","PUT");
+      const after=await poSubscriptionApi(sub.token,"fetch","GET");
+      if(String(after?.status_text).toUpperCase()!=="CANCELLED")throw Error("Cancellation not confirmed");
+      await PORecurring.updateOne({_id:sub._id,token:sub.token},{$set:{state:"cancelled"}});
+    }
+    return res.json({message:"Automatic renewal cancelled. Your existing paid access remains available until its expiry date."});
+  }catch(e){console.warn("PayFast sandbox cancellation not confirmed");return res.status(502).json({message:"Cancellation could not be confirmed. Contact support and check the PayFast Sandbox dashboard before retrying."});}
+});
 app.post("/api/payfast/initiate", authRequired, async (req, res) => {
   try {
     if (!poSandboxEnabled()) return res.status(503).json({message:"Test checkout is not enabled."});
     const user = await User.findById(req.user.userId);
     if (!user || user.role !== "learner" || !["learner","practice"].includes(user.accountType) || String(user.email).toLowerCase() !== process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) return res.status(403).json({message:"Checkout is available to the configured test learner only."});
+    if(req.body?.consent !== true)return res.status(400).json({message:"Confirm the recurring test subscription first."});
+    if(Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)>Date.now())return res.status(409).json({message:"Use a fresh test learner without existing paid access to avoid overlapping payments."});
     const id = "PO-TEST-" + crypto.randomUUID();
-    await Payment.create({userId:user._id,m_payment_id:id,plan:"monthly",amount:PO_PRICE,status:"PENDING"});
+    const now=new Date(), day=Number(poLocalDate(now).slice(-2)), first=poLocalDate(poAnchorMonth(now,day));
+    const session=await mongoose.startSession();
+    try{await session.withTransaction(async()=>{
+      const existing=await PORecurring.findById(user._id).session(session);
+      if(existing)throw Error("RECURRING_EXISTS");
+      await PORecurring.create([{_id:user._id,reference:id,billingDay:day,firstBillingDate:first}],{session});
+      await Payment.create([{userId:user._id,m_payment_id:id,plan:"monthly",amount:PO_PRICE,status:"PENDING"}],{session});
+    });}catch(e){if(e.message==="RECURRING_EXISTS"||e.code===11000)return res.status(409).json({message:"A subscription or checkout already exists. Contact support to reconcile it before creating another."});throw e;}finally{await session.endSession();}
     const data = {
       merchant_id:PAYFAST_MERCHANT_ID,merchant_key:PAYFAST_MERCHANT_KEY,
       return_url:APP_URL+"/pricing.html?payment=returned&id="+encodeURIComponent(id),
       cancel_url:APP_URL+"/pricing.html?payment=cancelled",
       notify_url:API_URL+"/api/payfast/itn",
       email_address:user.email,m_payment_id:id,amount:PO_PRICE.toFixed(2),
-      item_name:"Practice Online Premium - 1 calendar month (test)"
+      item_name:"Practice Online Premium monthly (test)",
+      subscription_type:"1",billing_date:first,recurring_amount:PO_PRICE.toFixed(2),frequency:"3",cycles:"0"
     };
     data.signature=buildPayfastSignature(data,PAYFAST_PASSPHRASE);
     return res.json({action:payfastProcessUrl(true),fields:data});
@@ -8333,21 +8386,33 @@ app.post("/api/payfast/itn", async (req,res) => {
     if (!d.pf_payment_id || Number(d.amount_gross)!==PO_PRICE) return reject("Amount or payment ID mismatch");
     session=await mongoose.startSession();
     await session.withTransaction(async()=>{
-      const payment=await Payment.findOne({m_payment_id:d.m_payment_id}).session(session);
+      let payment=await Payment.findOne({m_payment_id:d.m_payment_id}).session(session);
       if (!payment || Number(payment.amount)!==PO_PRICE) throw new Error("Unknown payment or amount");
-      if (payment.status==="COMPLETE") return;
+      const sub=await PORecurring.findById(payment.userId).select("+token").session(session);
+      const recurring=!!sub && sub.reference===d.m_payment_id;
+      if(!recurring && payment.status==="COMPLETE") return;
+      if(recurring){
+        if(!/^[a-f0-9-]{36}$/i.test(d.token||"") || (sub.token && sub.token!==d.token))throw Error("Subscription token mismatch");
+        if(await PORecurringReceipt.findById(d.pf_payment_id).session(session))return;
+        await PORecurringReceipt.create([{_id:d.pf_payment_id,userId:payment.userId}],{session});
+        if(payment.status==="COMPLETE"){
+          const rows=await Payment.create([{userId:payment.userId,m_payment_id:"PO-TEST-"+crypto.randomUUID(),plan:"monthly",amount:PO_PRICE,status:"PENDING"}],{session});
+          payment=rows[0];
+        }
+      }
       const user=await User.findById(payment.userId).session(session);
       if (!user || String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) throw new Error("Unknown test learner");
       payment.status="COMPLETE";payment.payment_status_raw="COMPLETE";payment.pf_payment_id=d.pf_payment_id;payment.amount_gross=PO_PRICE;payment.amount_fee=Number(d.amount_fee||0);payment.amount_net=Number(d.amount_net||0);
       await payment.save({session});
       const now=new Date();const base=Math.max(now.getTime(),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
-      const until=addOneSouthAfricanCalendarMonth(base);
+      const until=recurring?poAnchorMonth(base,sub.billingDay):addOneSouthAfricanCalendarMonth(base);
+      if(recurring){sub.token=d.token;if(sub.state!=="cancelled")sub.state="active";sub.nextExpectedAt=until;await sub.save({session});}
       user.paidUntil=until;user.subscriptionStatus="active";user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=now;user.premiumExpiresAt=until;user.trialActive=false;
       await user.save({session});
       // Queue confirmations in the same transaction as the verified payment.
       // A repeated ITN exits on COMPLETE above, without extending access or queuing again.
       const period = `Payment: R${PO_PRICE.toFixed(2)} (sandbox test; no real money charged)\nPlan: Premium — one calendar month\nPayment processed: ${formatEmailDate(now)} (South Africa)\nAccess extended from: ${formatEmailDate(new Date(base))} (South Africa)\nPremium expires: ${formatEmailDate(until)} (South Africa)\nPayment reference: ${payment.m_payment_id}`;
-      const notices = [{ recipient: user.email, subject: "Practice [Online] — Test payment processed successfully", body: `Hi ${user.firstName || "Learner"},\n\nYour test payment has been processed successfully. Premium access is active.\n\n${period}\n\nThis is a test confirmation, not a tax invoice. No automatic renewal has been set up.\n\nKind regards,\nPractice [Online] Team` }];
+      const notices = [{ recipient: user.email, subject: "Practice [Online] — Test payment processed successfully", body: `Hi ${user.firstName || "Learner"},\n\nYour test payment has been processed successfully. Premium access is active.\n\n${period}\n\nThis is a test confirmation, not a tax invoice. ${recurring?"Monthly recurring test subscription payment.":"No automatic renewal has been set up."}\n\nKind regards,\nPractice [Online] Team` }];
       if (SUPPORT_NOTIFICATION_EMAIL && SUPPORT_NOTIFICATION_EMAIL.toLowerCase() !== String(user.email).toLowerCase()) notices.push({ recipient: SUPPORT_NOTIFICATION_EMAIL, subject: "Practice [Online] — Verified test payment", body: `A test payment has been verified and Premium access has been extended.\nLearner: ${user.fullName || user.firstName || "Learner"}\nEmail: ${user.email}\nLearner number: ${user.learnerNumber || user.studentNumber || "Not assigned"}\n\n${period}` });
       await PaymentConfirmationNotice.insertMany(notices, {session, ordered:true});
     });
@@ -8371,8 +8436,9 @@ app.get("/api/subscriptions/me", authRequired, async (req, res) => {
     const trialEnd = Date.parse(user.trialEndDate) || 0;
     const active = paidEnd > now;
     const trial = !active && user.trialActive === true && trialEnd > now;
+    const recurring = await PORecurring.findById(user._id).lean();
     const latest = await Payment.findOne({userId:user._id,status:"COMPLETE"}).sort({updatedAt:-1,_id:-1}).select("amount m_payment_id updatedAt createdAt").lean();
-    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, automaticRenewal:false, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:String(latest.m_payment_id||"").startsWith("PO-TEST-")}:null});
+    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:String(latest.m_payment_id||"").startsWith("PO-TEST-")}:null});
   } catch(e) { console.error("Subscription lookup failed",e.message); return res.status(500).json({message:"Could not load subscription details."}); }
 });
 app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
