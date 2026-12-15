@@ -4647,18 +4647,18 @@ async function deletionNeedsReview(user, session = null) {
       new Date(user.paidUntil || 0) > new Date() || new Date(user.premiumExpiresAt || 0) > new Date()) return true;
   return Boolean(await Payment.exists({ userId: user._id }).session(session));
 }
-async function deliverDeletionNotices() {
+async function deliverDeletionNotices(NoticeModel = AccountDeletionNotice) {
   for (let i = 0; i < 20; i++) {
     const now = new Date();
-    const notice = await AccountDeletionNotice.findOneAndUpdate({ nextAttemptAt: { $lte: now }, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
+    const notice = await NoticeModel.findOneAndUpdate({ nextAttemptAt: { $lte: now }, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
       { $set: { lockedUntil: new Date(Date.now() + 10 * 60 * 1000) }, $inc: { attempts: 1 } }, { new: true });
     if (!notice) break;
     try {
       await sendEmail({ to: notice.recipient, subject: notice.subject, text: notice.body });
-      await AccountDeletionNotice.deleteOne({ _id: notice._id, lockedUntil: notice.lockedUntil });
+      await NoticeModel.deleteOne({ _id: notice._id, lockedUntil: notice.lockedUntil });
     } catch (error) {
-      await AccountDeletionNotice.updateOne({ _id: notice._id, lockedUntil: notice.lockedUntil }, { $set: { lockedUntil: null, nextAttemptAt: new Date(Date.now() + Math.min(60, 2 ** Math.min(notice.attempts, 6)) * 60000) } });
-      console.error("Account deletion notification delivery failed", String(notice._id));
+      await NoticeModel.updateOne({ _id: notice._id, lockedUntil: notice.lockedUntil }, { $set: { lockedUntil: null, nextAttemptAt: new Date(Date.now() + Math.min(60, 2 ** Math.min(notice.attempts, 6)) * 60000) } });
+      console.error("Queued email delivery failed", String(notice._id));
     }
   }
 }
@@ -8273,6 +8273,29 @@ app.post("/api/reset-password-otp", async (req, res) => {
 
 // Sandbox only: use a separate test database, never production learner data.
 const PO_PRICE = 99;
+const PaymentConfirmationNotice = mongoose.models.PaymentConfirmationNotice || mongoose.model("PaymentConfirmationNotice", new mongoose.Schema({
+  recipient: { type: String, required: true },
+  subject: { type: String, required: true },
+  body: { type: String, required: true },
+  nextAttemptAt: { type: Date, default: Date.now, index: true },
+  lockedUntil: { type: Date, default: null },
+  attempts: { type: Number, default: 0 }
+}, { timestamps: true }));
+
+// South Africa observes UTC+02:00 year-round. Preserve local clock time,
+// clamping to the last valid day of the following calendar month.
+function addOneSouthAfricanCalendarMonth(value) {
+  const offset = 2 * 60 * 60 * 1000;
+  const local = new Date(new Date(value).getTime() + offset);
+  if (!Number.isFinite(local.getTime())) throw new Error("Invalid subscription date");
+  const day = local.getUTCDate();
+  local.setUTCDate(1);
+  local.setUTCMonth(local.getUTCMonth() + 1);
+  const last = new Date(local.getTime());
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  local.setUTCDate(Math.min(day, last.getUTCDate()));
+  return new Date(local.getTime() - offset);
+}
 const poSandboxEnabled = () => PAYFAST_MODE && process.env.PAYFAST_ENABLE_SANDBOX === "true" && !!PAYFAST_MERCHANT_ID && !!PAYFAST_MERCHANT_KEY && !!PAYFAST_PASSPHRASE && !!APP_URL && !!API_URL && !!process.env.PAYFAST_TEST_EMAIL;
 app.post("/api/payfast/initiate", authRequired, async (req, res) => {
   try {
@@ -8287,7 +8310,7 @@ app.post("/api/payfast/initiate", authRequired, async (req, res) => {
       cancel_url:APP_URL+"/pricing.html?payment=cancelled",
       notify_url:API_URL+"/api/payfast/itn",
       email_address:user.email,m_payment_id:id,amount:PO_PRICE.toFixed(2),
-      item_name:"Practice Online Premium - 30 days (test)"
+      item_name:"Practice Online Premium - 1 calendar month (test)"
     };
     data.signature=buildPayfastSignature(data,PAYFAST_PASSPHRASE);
     return res.json({action:payfastProcessUrl(true),fields:data});
@@ -8318,9 +8341,15 @@ app.post("/api/payfast/itn", async (req,res) => {
       payment.status="COMPLETE";payment.payment_status_raw="COMPLETE";payment.pf_payment_id=d.pf_payment_id;payment.amount_gross=PO_PRICE;payment.amount_fee=Number(d.amount_fee||0);payment.amount_net=Number(d.amount_net||0);
       await payment.save({session});
       const now=new Date();const base=Math.max(now.getTime(),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
-      const until=new Date(base+30*86400000);
+      const until=addOneSouthAfricanCalendarMonth(base);
       user.paidUntil=until;user.subscriptionStatus="active";user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=now;user.premiumExpiresAt=until;user.trialActive=false;
       await user.save({session});
+      // Queue confirmations in the same transaction as the verified payment.
+      // A repeated ITN exits on COMPLETE above, without extending access or queuing again.
+      const period = `Payment: R${PO_PRICE.toFixed(2)} (sandbox test; no real money charged)\nPlan: Premium — one calendar month\nPayment processed: ${formatEmailDate(now)} (South Africa)\nAccess extended from: ${formatEmailDate(new Date(base))} (South Africa)\nPremium expires: ${formatEmailDate(until)} (South Africa)\nPayment reference: ${payment.m_payment_id}`;
+      const notices = [{ recipient: user.email, subject: "Practice [Online] — Test payment processed successfully", body: `Hi ${user.firstName || "Learner"},\n\nYour test payment has been processed successfully. Premium access is active.\n\n${period}\n\nThis is a test confirmation, not a tax invoice. No automatic renewal has been set up.\n\nKind regards,\nPractice [Online] Team` }];
+      if (SUPPORT_NOTIFICATION_EMAIL && SUPPORT_NOTIFICATION_EMAIL.toLowerCase() !== String(user.email).toLowerCase()) notices.push({ recipient: SUPPORT_NOTIFICATION_EMAIL, subject: "Practice [Online] — Verified test payment", body: `A test payment has been verified and Premium access has been extended.\nLearner: ${user.fullName || user.firstName || "Learner"}\nEmail: ${user.email}\nLearner number: ${user.learnerNumber || user.studentNumber || "Not assigned"}\n\n${period}` });
+      await PaymentConfirmationNotice.insertMany(notices, {session, ordered:true});
     });
     return res.status(200).send("OK");
   } catch(e) {console.error("PayFast ITN:",e.message);return res.status(500).send("Verification failed");}
@@ -9110,6 +9139,11 @@ mongoose
       console.error("Initial quiz reminder scheduler check failed:", error.message);
     });
 
+    await PaymentConfirmationNotice.createCollection();
+    await PaymentConfirmationNotice.init();
+    const checkPaymentNotices = () => deliverDeletionNotices(PaymentConfirmationNotice).catch(error => console.error("Payment confirmation email worker failed", error.message));
+    setInterval(checkPaymentNotices, 30000);
+    checkPaymentNotices();
     await AccountDeletionNotice.init();
     const checkDeletionNotices = () => deliverDeletionNotices().catch(error => console.error("Deletion notification worker failed", error.message));
     setInterval(checkDeletionNotices, 30000);
