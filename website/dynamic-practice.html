@@ -1618,7 +1618,8 @@ async function initialise(){
   lock(true);
   if(location.protocol==='file:'){status('Open this page with VS Code Live Server, not as a file.',true);showPracticeError('Open this page with VS Code Live Server, not as a file.');$('retryPractice').disabled=false;lock(false);return;}
   try{
-    const profile=await request('/api/profile/me');
+    // Use the authenticated account endpoint, which includes current subscription status and expiry.
+    const profile=await request('/api/auth/me');
     const role=String(profile.role||'').toLowerCase();
     poPaidPractice=['admin','tester'].includes(role) || (profile.subscriptionStatus==='active' && Date.parse(profile.paidUntil)>Date.now());
     $('accountName').textContent=profile.fullName||profile.username||'Practice Online';
