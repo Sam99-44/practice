@@ -8359,7 +8359,7 @@ const poGatewayEnabled = provider => !!APP_URL && !!API_URL && !!poTestEmail() &
 const POExternalSubscription = mongoose.models.POExternalSubscription || mongoose.model('POExternalSubscription',new mongoose.Schema({
   _id:mongoose.Schema.Types.ObjectId, provider:{type:String,enum:['paystack','ozow'],required:true}, reference:{type:String,required:true}, email:String,
   state:{type:String,enum:['pending','active','paid','cancelled'],default:'pending'}, planCode:String, planId:Number,
-  customerId:Number, customerCode:String, authorizationCode:{type:String,select:false}, subscriptionCode:String, nextExpectedAt:Date,
+  customerId:Number, customerCode:String, authorizationCode:{type:String,select:false}, subscriptionCode:String, nextExpectedAt:Date, startedAt:Date,
   checkoutUrl:{type:String,select:false}
 },{timestamps:true}));
 const POExternalReceipt = mongoose.models.POExternalReceipt || mongoose.model('POExternalReceipt',new mongoose.Schema({_id:String,userId:mongoose.Schema.Types.ObjectId,reference:String},{timestamps:true}));
@@ -8460,8 +8460,8 @@ async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
     const base=Math.max(Date.parse(paidAt),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);if(!Number.isFinite(base))throw Error('Invalid payment date');
     let until=addOneSouthAfricanCalendarMonth(base);
     if(ps){const next=Date.parse(ps.next_payment_date);if(Number.isFinite(next)&&next>Date.parse(paidAt)&&next>base)until=new Date(next);else {const day=Math.min(Number(poLocalDate(paidAt).slice(-2)),28);until=poAnchorMonth(base,day);}if(until.getTime()<=base)throw Error('Invalid next billing date');
-      if(initial){current.customerId=sub.customerId;current.customerCode=sub.customerCode;current.authorizationCode=sub.authorizationCode;current.subscriptionCode=ps.subscription_code;current.state='active';}current.nextExpectedAt=current.state==='cancelled'?null:until;
-    }else current.state='paid';
+      if(initial){current.startedAt=new Date(paidAt);current.customerId=sub.customerId;current.customerCode=sub.customerCode;current.authorizationCode=sub.authorizationCode;current.subscriptionCode=ps.subscription_code;current.state='active';}current.nextExpectedAt=current.state==='cancelled'?null:until;
+    }else {current.state='paid';if(initial)current.startedAt=new Date(paidAt);}
     await current.save({session});payment.status='COMPLETE';payment.payment_status_raw='COMPLETE';payment.amount_gross=PO_PRICE;await payment.save({session});
     user.paidUntil=until;user.subscriptionStatus='active';user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=new Date(paidAt);user.premiumExpiresAt=until;user.trialActive=false;await user.save({session});
     const provider=current.provider==='paystack'?'Paystack':'Ozow';const body=`Test payment verified via ${provider}. No real money charged.\nAmount: R99.00\nPayment reference: ${payment.m_payment_id}\nPremium access ends: ${formatEmailDate(until)} (South Africa)\n${current.provider==='paystack'?'Monthly card subscription.':'Bank payment: renew manually.'}\nThis is not a tax invoice.`;
@@ -8485,7 +8485,7 @@ app.post('/api/paystack/webhook',async(req,res)=>{
       if(sub){const t=await poPSVerify(d.transaction?.reference);if(!poPSMatch(sub,t))throw Error('Renewal customer mismatch');const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain!=='test'||ps.subscription_code!==sub.subscriptionCode||ps.plan?.plan_code!==sub.planCode||Number(ps.amount)!==9900)throw Error('Renewal subscription mismatch');await poCreditExternal({sub,ref:t.reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:false});}
     }
     if(['subscription.not_renew','subscription.disable'].includes(event)){
-      const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription_code||''});if(sub){const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(['non-renewing','cancelled','complete'].includes(ps.status))await POExternalSubscription.updateOne({_id:sub._id,subscriptionCode:sub.subscriptionCode},{$set:{state:'cancelled',nextExpectedAt:null}});}
+      const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription_code||''});if(sub){const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain==='test'&&ps.subscription_code===sub.subscriptionCode&&ps.plan?.plan_code===sub.planCode&&Number(ps.customer?.id)===sub.customerId&&['non-renewing','cancelled','complete'].includes(ps.status))await poRecordCancellation(POExternalSubscription,sub,'Paystack');}
     }
     return res.sendStatus(200);
   }catch{console.warn('Paystack test event awaiting reconciliation:',String(event||'unknown'));return res.sendStatus(503);}
@@ -8530,6 +8530,23 @@ app.post('/api/payment-gateways/reconcile/:id',authRequired,async(req,res)=>{
     return res.status(503).json({message:'Payment not yet verified. Do not pay again. Please retry verification or contact support.'});
   }
 });
+// Record a provider-confirmed cancellation and queue notifications atomically.
+async function poRecordCancellation(Model, sub, provider) {
+  const session=await mongoose.startSession();
+  try { await session.withTransaction(async()=>{
+    const filter={_id:sub._id,state:{$ne:'cancelled'},...(provider==='Paystack'?{provider:'paystack',subscriptionCode:sub.subscriptionCode}:{token:sub.token})};
+    const updated=await Model.updateOne(filter,{$set:{state:'cancelled',nextExpectedAt:null}},{session});
+    if(!updated.modifiedCount)return;
+    const user=await User.findById(sub._id).session(session);
+    if(!user?.email)return;
+    const end=Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
+    const access=end>Date.now()?`Your Premium access remains available until ${formatEmailDate(new Date(end))} (South Africa).`:'Your paid access has ended.';
+    const body=`Automatic renewal has been cancelled through ${provider}. No further automatic payments are scheduled.\n${access}\nThis is a test subscription. No real money was charged.`;
+    const notices=[{recipient:user.email,subject:'Practice [Online] — Test subscription cancellation confirmed',body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`}];
+    if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:'Practice [Online] — Test subscription cancelled',body:`Learner: ${user.email}\n${body}`});
+    await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
+  }); } finally {await session.endSession();}
+}
 async function poCancelExternal(userId){
   const sub=await POExternalSubscription.findById(userId);if(!sub)return null;
   if(sub.provider==='ozow'){if(sub.state==='pending')throw Error('Bank payment still pending');return 'Bank payments do not renew automatically.';}
@@ -8539,7 +8556,7 @@ async function poCancelExternal(userId){
   if(p.domain!=='test'||p.subscription_code!==sub.subscriptionCode||p.plan?.plan_code!==sub.planCode||Number(p.customer?.id)!==sub.customerId)throw Error('Subscription mismatch');
   if(!['non-renewing','cancelled','complete'].includes(p.status)){if(!p.email_token)throw Error('Cancellation token missing');await poPS('/subscription/disable','POST',{code:sub.subscriptionCode,token:p.email_token});p=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));}
   if(!['non-renewing','cancelled','complete'].includes(p.status))throw Error('Cancellation not confirmed');
-  await POExternalSubscription.updateOne({_id:sub._id,subscriptionCode:sub.subscriptionCode},{$set:{state:'cancelled',nextExpectedAt:null}});return 'Automatic renewal cancelled. Your existing paid access remains available until its expiry date.';
+  await poRecordCancellation(POExternalSubscription,sub,'Paystack');return 'Automatic renewal cancelled. Your existing paid access remains available until its expiry date.';
 }
 
 app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
@@ -8555,7 +8572,7 @@ app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
       if(String(before?.status_text).toUpperCase()!=="CANCELLED")await poSubscriptionApi(sub.token,"cancel","PUT");
       const after=await poSubscriptionApi(sub.token,"fetch","GET");
       if(String(after?.status_text).toUpperCase()!=="CANCELLED")throw Error("Cancellation not confirmed");
-      await PORecurring.updateOne({_id:sub._id,token:sub.token},{$set:{state:"cancelled"}});
+      await poRecordCancellation(PORecurring,sub,"PayFast");
     }
     return res.json({message:"Automatic renewal cancelled. Your existing paid access remains available until its expiry date."});
   }catch(e){console.warn("PayFast sandbox cancellation not confirmed");return res.status(502).json({message:"Cancellation could not be confirmed. Contact support and check the PayFast Sandbox dashboard before retrying."});}
@@ -8632,7 +8649,9 @@ app.get("/api/subscriptions/me", authRequired, async (req, res) => {
     const external = await POExternalSubscription.findById(user._id).lean();
     const recurring = external || legacy;
     const latest = await Payment.findOne({userId:user._id,status:"COMPLETE"}).sort({updatedAt:-1,_id:-1}).select("amount m_payment_id updatedAt createdAt").lean();
-    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, paymentProvider:latest?poProviderLabel(latest.m_payment_id):null, automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:poTestReference(latest.m_payment_id),provider:poProviderLabel(latest.m_payment_id)}:null});
+    const initialPayment = recurring?.reference ? await Payment.findOne({userId:user._id,m_payment_id:recurring.reference,status:"COMPLETE"}).select("updatedAt createdAt").lean() : null;
+    const subscriptionStartedAt = recurring?.startedAt || initialPayment?.updatedAt || null;
+    return res.json({subscriptionStartedAt,plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, paymentProvider:latest?poProviderLabel(latest.m_payment_id):null, automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:poTestReference(latest.m_payment_id),provider:poProviderLabel(latest.m_payment_id)}:null});
   } catch(e) { console.error("Subscription lookup failed",e.message); return res.status(500).json({message:"Could not load subscription details."}); }
 });
 app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
