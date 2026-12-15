@@ -8507,6 +8507,29 @@ app.all('/api/ozow/return',(req,res)=>{const ref=req.query.reference;if(!/^PO-OZ
 app.get('/api/payment-gateways/status/:id',authRequired,async(req,res)=>{
   res.set('Cache-Control','no-store');try{const p=await Payment.findOne({m_payment_id:req.params.id,userId:req.user.userId}).lean();if(!p||!/^PO-(PS|OZ)-TEST-/.test(p.m_payment_id))return res.sendStatus(404);return res.json({status:p.status});}catch{return res.sendStatus(500);}
 });
+// Recover an existing test payment without initiating another charge.
+app.post('/api/payment-gateways/reconcile/:id',authRequired,async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  const ref=req.params.id;
+  if(!/^PO-PS-TEST-[a-f0-9]{32}$/.test(ref))return res.sendStatus(400);
+  try{
+    const user=await User.findById(req.user.userId);
+    if(!poLearnerTest(user)||!poPaystackConfigured())return res.status(403).json({message:'Verified test learner only.'});
+    const payment=await Payment.findOne({m_payment_id:ref,userId:user._id}).lean();
+    if(!payment)return res.sendStatus(404);
+    if(payment.status==='COMPLETE')return res.json({status:'COMPLETE'});
+    const sub=await POExternalSubscription.findOne({_id:user._id,reference:ref,provider:'paystack',state:'pending'}).lean();
+    if(!sub||payment.status!=='PENDING'||Number(payment.amount)!==9900/100)return res.status(409).json({message:'This payment requires support review.'});
+    await poPSInitial(ref);
+    const confirmed=await Payment.findOne({m_payment_id:ref,userId:user._id}).lean();
+    return res.json({status:confirmed?.status||'PENDING'});
+  }catch(e){
+    // Do not log provider payloads, keys or payment authorization details.
+    const known=['Transaction is not a verified R99 test card payment','Customer mismatch','Subscription list ambiguous','Waiting for unique Paystack subscription','Subscription details unavailable','Provider request rejected','Paystack request not confirmed','Checkout no longer matches','Account unavailable','Unknown payment','Invalid payment date','Invalid next billing date'];
+    console.warn('[PaystackRecovery]',known.includes(e.message)?e.message:'Verification or database operation failed');
+    return res.status(503).json({message:'Payment not yet verified. Do not pay again. Please retry verification or contact support.'});
+  }
+});
 async function poCancelExternal(userId){
   const sub=await POExternalSubscription.findById(userId);if(!sub)return null;
   if(sub.provider==='ozow'){if(sub.state==='pending')throw Error('Bank payment still pending');return 'Bank payments do not renew automatically.';}
