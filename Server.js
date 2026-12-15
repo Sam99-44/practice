@@ -8359,6 +8359,35 @@ app.get("/api/payfast/status/:id",authRequired,async(req,res)=>{
   try {const payment=await Payment.findOne({m_payment_id:req.params.id,userId:req.user.userId}).select("status");if(!payment)return res.status(404).json({message:"Payment not found"});return res.json({status:payment.status});}catch(e){return res.status(500).json({message:"Could not check payment"});}
 });
 
+
+/* Learner-owned subscription details and payment history (read only). */
+app.get("/api/subscriptions/me", authRequired, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const user = await User.findById(req.user.userId).select("role accountType subscriptionStatus paidUntil premium premiumExpiresAt premiumActivatedAt trialActive trialStartDate trialEndDate").lean();
+    if (!user || user.role !== "learner" || !["learner", "practice"].includes(user.accountType)) return res.status(403).json({message:"Learner account required."});
+    const now = Date.now();
+    const paidEnd = Math.max(user.subscriptionStatus === "active" ? Date.parse(user.paidUntil) || 0 : 0, user.premium === true ? Date.parse(user.premiumExpiresAt) || 0 : 0);
+    const trialEnd = Date.parse(user.trialEndDate) || 0;
+    const active = paidEnd > now;
+    const trial = !active && user.trialActive === true && trialEnd > now;
+    const latest = await Payment.findOne({userId:user._id,status:"COMPLETE"}).sort({updatedAt:-1,_id:-1}).select("amount m_payment_id updatedAt createdAt").lean();
+    return res.json({plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, automaticRenewal:false, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:String(latest.m_payment_id||"").startsWith("PO-TEST-")}:null});
+  } catch(e) { console.error("Subscription lookup failed",e.message); return res.status(500).json({message:"Could not load subscription details."}); }
+});
+app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const user=await User.findById(req.user.userId).select("role accountType").lean();
+    if (!user || user.role!=="learner" || !["learner","practice"].includes(user.accountType)) return res.status(403).json({message:"Learner account required."});
+    const page=Number(req.query.page||1);
+    if (!Number.isSafeInteger(page)||page<1||page>10000) return res.status(400).json({message:"Invalid page."});
+    const limit=20;
+    const rows=await Payment.find({userId:user._id}).sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit+1).select("m_payment_id amount status createdAt updatedAt").lean();
+    return res.json({page,hasMore:rows.length>limit,payments:rows.slice(0,limit).map(r=>({reference:r.m_payment_id||"",amount:Number.isFinite(Number(r.amount))?Number(r.amount):null,status:r.status||"UNKNOWN",createdAt:r.createdAt||null,recordedAt:r.updatedAt||r.createdAt||null,sandbox:String(r.m_payment_id||"").startsWith("PO-TEST-")}))});
+  } catch(e) {console.error("Payment history lookup failed",e.message);return res.status(500).json({message:"Could not load payment history."});}
+});
+
 /* ------------------ ANNOUNCEMENTS ------------------ */
 
 async function announcementManagerOnly(req, res, next) {
