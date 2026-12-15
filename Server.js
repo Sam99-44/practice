@@ -4642,10 +4642,28 @@ const deletionFields = "+accountDeletionCodeHash +accountDeletionExpiresAt +acco
 function deletionHash(userId, email, code) {
   return crypto.createHmac("sha256", process.env.JWT_SECRET).update(JSON.stringify(["account-deletion", String(userId), email, code])).digest("hex");
 }
+// Payment history alone must not prevent self-service account deletion.
+// Keep financial records and provider subscription/receipt records for reconciliation.
 async function deletionNeedsReview(user, session = null) {
-  if (user.subscriptionStatus === "active" || user.premium || user.lastPaymentId || user.enrollmentStatus === "enrolled" ||
-      new Date(user.paidUntil || 0) > new Date() || new Date(user.premiumExpiresAt || 0) > new Date()) return true;
-  return Boolean(await Payment.exists({ userId: user._id }).session(session));
+  const recurring = await PORecurring.findById(user._id).session(session).lean();
+  if (recurring && recurring.state !== "cancelled") {
+    return recurring.state === "pending"
+      ? "A subscription checkout is still pending. Contact support to resolve it before deleting your account."
+      : "Cancel automatic renewal before deleting your account.";
+  }
+  if (user.enrollmentStatus === "enrolled") return "Contact support to review your enrolment before deleting your account.";
+  // Old sandbox once-off checkouts cannot charge real funds. Unresolved real
+  // payment requests must be reconciled before account removal.
+  const pending = await Payment.exists({ userId: user._id, status: "PENDING", m_payment_id: { $not: /^PO-TEST-/ } }).session(session);
+  if (pending) return "A payment is still pending. Contact support before deleting your account.";
+  const paidActive = new Date(user.paidUntil || 0) > new Date() || new Date(user.premiumExpiresAt || 0) > new Date();
+  // Legacy paid accounts without a verified cancellation or known sandbox
+  // payment may have billing arrangements outside the current integration.
+  if (paidActive && !recurring) {
+    const testPayment = await Payment.exists({ userId: user._id, status: "COMPLETE", m_payment_id: user.lastPaymentId, $and: [{ m_payment_id: /^PO-TEST-/ }] }).session(session);
+    if (!testPayment) return "Contact support to confirm that automatic billing is stopped before deleting your account.";
+  }
+  return null;
 }
 async function deliverDeletionNotices(NoticeModel = AccountDeletionNotice) {
   for (let i = 0; i < 20; i++) {
@@ -4666,7 +4684,8 @@ app.post("/api/profile/me/deletion-code", authRequired, deletionLimiter, async (
   try {
     const user = await User.findById(req.user.userId).select(deletionFields);
     if (!user || user.role !== "learner" || !user.emailVerified) return res.status(403).json({ message: "A verified learner account is required." });
-    if (await deletionNeedsReview(user)) return res.status(409).json({ message: "Please contact support to review your subscription or payment history before deleting your account." });
+    const review = await deletionNeedsReview(user);
+    if (review) return res.status(409).json({ message: review });
     const now = new Date();
     const code = String(crypto.randomInt(100000, 1000000));
     const hash = deletionHash(user._id, user.email, code);
@@ -4694,7 +4713,8 @@ app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) =>
   try {
     const user = await User.findById(req.user.userId).select(deletionFields);
     if (!user || user.role !== "learner" || !user.emailVerified) return res.status(403).json({ message: "A verified learner account is required." });
-    if (await deletionNeedsReview(user)) return res.status(409).json({ message: "Contact support to review your payment or subscription history before deletion." });
+    const review = await deletionNeedsReview(user);
+    if (review) return res.status(409).json({ message: review });
     const hash = deletionHash(user._id, user.email, code);
     const filter = { _id: user._id, role: "learner", email: user.email, emailVerified: true, accountDeletionEmail: user.email, accountDeletionExpiresAt: { $gt: new Date() }, accountDeletionAttempts: { $lt: 5 }, accountDeletionCodeHash: user.accountDeletionCodeHash };
     if (!user.accountDeletionCodeHash || user.accountDeletionCodeHash !== hash) {
@@ -4707,7 +4727,8 @@ app.delete("/api/profile/me", authRequired, deletionLimiter, async (req, res) =>
       stage = "verify-transaction";
       const current = await User.findOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }).session(session);
       if (!current) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
-      if (await deletionNeedsReview(current, session)) throw Object.assign(new Error("Contact support before deleting this account."), { publicStatus: 409 });
+      const review = await deletionNeedsReview(current, session);
+      if (review) throw Object.assign(new Error(review), { publicStatus: 409 });
       stage = "delete-user";
       const removed = await User.deleteOne({ ...filter, accountDeletionExpiresAt: { $gt: new Date() } }, { session });
       if (removed.deletedCount !== 1) throw Object.assign(new Error("Verification expired or used."), { publicStatus: 400 });
@@ -8351,6 +8372,9 @@ app.post("/api/payfast/initiate", authRequired, async (req, res) => {
     const now=new Date(), day=Number(poLocalDate(now).slice(-2)), first=poLocalDate(poAnchorMonth(now,day));
     const session=await mongoose.startSession();
     try{await session.withTransaction(async()=>{
+      // Serialize checkout creation against account deletion using the same user document.
+      const claimedUser=await User.updateOne({_id:user._id,role:"learner",email:user.email},{$inc:{__v:1}},{session});
+      if(claimedUser.matchedCount!==1)throw Error("Learner account no longer exists");
       const existing=await PORecurring.findById(user._id).session(session);
       if(existing)throw Error("RECURRING_EXISTS");
       await PORecurring.create([{_id:user._id,reference:id,billingDay:day,firstBillingDate:first}],{session});
