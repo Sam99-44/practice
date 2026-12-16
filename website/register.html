@@ -1,3 +1,7 @@
+
+
+
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -1645,6 +1649,191 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 }
 </style>
 
+
+<style id="registration-compact-controls">
+/* Shared compact registration controls, including Google account setup. */
+body:not(.googleSetupMode) input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+body:not(.googleSetupMode) select,
+body.googleSetupMode .oauthField input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+body.googleSetupMode .oauthField select {
+  height:34px;
+  min-height:34px;
+  padding:6px 10px;
+  border:1px solid #cfd6df;
+  border-radius:4px;
+  font-family:inherit;
+  font-size:13px;
+  line-height:20px;
+  box-shadow:none;
+}
+body:not(.googleSetupMode) textarea,
+body.googleSetupMode .oauthField textarea {
+  min-height:82px;
+  padding:8px 10px;
+  border:1px solid #cfd6df;
+  border-radius:4px;
+  font-family:inherit;
+  font-size:13px;
+  line-height:1.45;
+  box-shadow:none;
+}
+body:not(.googleSetupMode) label,
+body.googleSetupMode .oauthLabel {font-size:13px; font-weight:500;}
+body:not(.googleSetupMode) input:not([type="radio"]):not([type="checkbox"]):focus,
+body:not(.googleSetupMode) select:focus,
+body:not(.googleSetupMode) textarea:focus,
+body.googleSetupMode .oauthField input:focus,
+body.googleSetupMode .oauthField select:focus,
+body.googleSetupMode .oauthField textarea:focus {
+  outline:none;
+  border-color:#3563a6;
+  box-shadow:0 0 0 1px #3563a6;
+}
+/* Native option highlighting: no competing selected/hover background. */
+select {appearance:auto; color-scheme:light;}
+select option {font-family:inherit; font-size:13px;}
+body:not(.googleSetupMode) .radioRow input,
+body:not(.googleSetupMode) .checkGroup input {min-height:0; width:auto; padding:0;}
+</style>
+
+
+<style id="registration-single-page">
+body:not(.googleSetupMode) .learnerOnlyCard,
+body:not(.googleSetupMode) .wizardTop {display:none!important;}
+body:not(.googleSetupMode) .registrationStep[data-step="2"] {margin-top:16px; padding-top:0; border-top:0;}
+body:not(.googleSetupMode) .stepMessage:empty {display:none;}
+body:not(.googleSetupMode) .finalActions {justify-content:flex-end;}
+body:not(.googleSetupMode) .finalActions .leftSide {display:none;}
+</style>
+
+<style id="registration-compact-submit">
+/* Keep the submit action compact and right-aligned on all screen sizes. */
+body:not(.googleSetupMode) .finalActions {
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-end;
+}
+body:not(.googleSetupMode) .finalActions .rightSide {
+  width:auto;
+  margin-left:auto;
+  justify-content:flex-end;
+}
+body:not(.googleSetupMode) #registerBtn {
+  width:auto;
+  min-width:0;
+  height:34px;
+  min-height:34px;
+  padding:0 16px;
+  border-radius:4px;
+  font-size:13px;
+  font-weight:600;
+  box-shadow:none;
+}
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/css/intlTelInput.css">
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/intlTelInput.min.js"></script>
+<style>
+.iti {width:100%;font-size:13px;}
+.iti input {height:34px!important;min-height:34px!important;margin:0!important;font-size:13px!important;}
+.iti__country-list {font-size:13px;max-height:240px;}
+.iti__search-input {height:34px!important;min-height:34px!important;font-size:13px!important;box-shadow:none!important;}
+.iti__country.iti__highlight {background:#3563a6;color:#fff;}
+.iti__dropdown-content {z-index:10000;}
+.practice-country-picker{position:relative;width:100%;margin-top:6px;}
+.oauthField .practice-country-picker{margin-top:0;}
+.practice-country-picker .practice-country-trigger{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 10px;border:1px solid #c4c9d1;border-radius:4px;background:#fff;color:#111827;font:inherit;font-size:13px;text-align:left;cursor:pointer;}
+.practice-country-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.practice-country-arrow{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 4px;}
+.practice-country-picker .iti__flag{display:inline-block;flex-shrink:0;}
+.practice-country-panel[hidden]{display:none!important;}
+.practice-country-panel{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:10001;background:white;border:1px solid #c4c9d1;border-radius:4px;box-shadow:0 4px 12px #0002;padding:6px;}
+.practice-country-picker .practice-country-panel input{height:34px!important;min-height:34px!important;margin:0 0 5px!important;font-size:13px!important;}
+.practice-country-list{max-height:240px;overflow:auto;}
+.practice-country-option{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:5px 8px;border:0;background:#fff;color:#111827;font:inherit;font-size:13px;text-align:left;cursor:pointer;}
+.practice-country-dial{color:#64748b;}
+.practice-country-option:hover,.practice-country-option:focus-visible{background:#3563a6;color:#fff;outline:none;}
+.practice-country-option:hover .practice-country-dial,.practice-country-option:focus-visible .practice-country-dial{color:#fff;}
+.practice-country-trigger:focus-visible{outline:2px solid #3563a6;outline-offset:-1px;}
+.practice-country-empty{padding:8px;font-size:13px;color:#64748b;}
+
+</style>
+<script>
+window.practicePhoneWidgets = new WeakMap();
+window.practiceCountryOptions = function() {
+  const names = new Intl.DisplayNames(['en'],{type:'region'});
+  return (window.intlTelInput?.getCountryData() || []).map(c=>[c.iso2.toUpperCase(),names.of(c.iso2.toUpperCase())]).sort((a,b)=>a[1].localeCompare(b[1]));
+};
+window.practiceCountrySelect = function(el, value, onChange) {
+  const countries=practiceCountryOptions();
+  const dialCodes=new Map((window.intlTelInput?.getCountryData()||[]).map(c=>[c.iso2.toUpperCase(),c.dialCode]));
+  const wrap=document.createElement('div'); wrap.className='practice-country-picker';
+  el.before(wrap); wrap.appendChild(el);
+  el.type='hidden'; el.value=countries.find(c=>c[0]===value)?.[1]||''; el.dataset.country=value||'';
+  const trigger=document.createElement('button'); trigger.type='button'; trigger.className='practice-country-trigger';
+  trigger.id=el.id+'Trigger'; trigger.setAttribute('aria-label','Country'); trigger.setAttribute('aria-expanded','false');
+  const label=document.querySelector('label[for="'+el.id+'"]'); if(label) label.htmlFor=trigger.id;
+  const panel=document.createElement('div'); panel.className='practice-country-panel'; panel.hidden=true;
+  const search=document.createElement('input'); search.type='search'; search.placeholder='Search country...'; search.setAttribute('aria-label','Search country'); search.autocomplete='off';
+  const list=document.createElement('div'); list.className='practice-country-list';
+  panel.append(search,list); wrap.append(trigger,panel);
+  function flag(code){const f=document.createElement('span');f.className='iti__flag iti__'+code.toLowerCase();f.setAttribute('aria-hidden','true');return f;}
+  function refresh(){trigger.replaceChildren();const code=el.dataset.country;if(code)trigger.append(flag(code));const name=document.createElement('span');name.className='practice-country-name';name.textContent=el.value||'Select one';trigger.append(name);const arrow=document.createElement('span');arrow.className='practice-country-arrow';trigger.append(arrow);}
+  function close(){panel.hidden=true;trigger.setAttribute('aria-expanded','false');}
+  function render(){list.replaceChildren();const q=search.value.trim().toLowerCase();for(const [code,name] of countries){const dial=dialCodes.get(code)||'';if(![name,code,'+'+dial].some(x=>x.toLowerCase().includes(q)))continue;const b=document.createElement('button');b.type='button';b.className='practice-country-option';b.append(flag(code));const n=document.createElement('span');n.textContent=name;b.append(n);const d=document.createElement('span');d.className='practice-country-dial';d.textContent=dial?'+'+dial:'';b.append(d);b.addEventListener('click',()=>{el.value=name;el.dataset.country=code;refresh();close();trigger.focus();onChange(code);});list.append(b);}if(!list.childElementCount){const msg=document.createElement('div');msg.className='practice-country-empty';msg.textContent='No countries found';list.append(msg);}}
+  trigger.addEventListener('click',()=>{if(!panel.hidden){close();return;}panel.hidden=false;trigger.setAttribute('aria-expanded','true');search.value='';render();search.focus();});
+  search.addEventListener('input',render);
+  wrap.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();trigger.focus();}else if(e.key==='ArrowDown'&&!panel.hidden&&e.target===search){e.preventDefault();list.querySelector('button')?.focus();}});
+  wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))close();});
+  refresh();
+};
+window.practiceSetCountry=function(el,code){const w=el&&practicePhoneWidgets.get(el); if(w){el.value='';w.setCountry(code.toLowerCase());}};
+window.practiceIsLearner=()=>document.getElementById('userCategory')?.value==='learner';
+window.practiceIsOrg=()=>['school','organization','other'].includes(document.getElementById('userCategory')?.value);
+window.practicePhone = function(el, code='ZA') {
+  if (!el || !window.intlTelInput || practicePhoneWidgets.has(el)) return;
+  el.type='tel'; el.autocomplete='tel';
+  const widget=intlTelInput(el, {initialCountry:code.toLowerCase(), allowDropdown:false, countrySearch:false, nationalMode:false, separateDialCode:true, autoPlaceholder:'off', loadUtils:()=>import('https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js')});
+  practicePhoneWidgets.set(el,widget);
+  el.addEventListener('countrychange',()=>el.dispatchEvent(new Event('input',{bubbles:true})));
+};
+window.practiceFullPhone = function(el, value) {
+  const raw=String(value||'').trim(); if(!raw) return '';
+  const w=el&&practicePhoneWidgets.get(el);
+  if(w&&window.intlTelInput.utils) return w.getNumber();
+  const compact=raw.replace(/[\s().-]/g,'');
+  if(w && !compact.startsWith('+')) { const dial=w.getSelectedCountryData().dialCode; if(dial) return '+'+dial+compact.replace(/^0/,''); }
+  return compact;
+};
+</script>
+
+<style id="registration-footer-polish">
+body:not(.googleSetupMode) .finalActions {
+  margin-top:18px;
+  gap:12px;
+}
+body:not(.googleSetupMode) #msg:empty {display:none;}
+body:not(.googleSetupMode) #msg:not(:empty) {min-height:0;margin:10px 0 0;}
+body:not(.googleSetupMode) .finalLinks {
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid #e5e7eb;
+  flex-direction:row;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 16px;
+  font-size:13px;
+  line-height:1.5;
+  color:#475569;
+}
+body:not(.googleSetupMode) .finalLinks a {
+  color:#9a6b00;
+  font-weight:600;
+  text-decoration:none;
+}
+body:not(.googleSetupMode) .finalLinks a:hover,
+body:not(.googleSetupMode) .finalLinks a:focus-visible {text-decoration:underline;}
+</style>
 </head>
 
 <body>
@@ -1780,7 +1969,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     <div id="saWrap">
       <label for="province">Province<span class="requiredStar">*</span></label>
       <select id="province">
-        <option value="" selected>Select Province</option>
+        <option value="" selected>Select one</option>
         <option value="Eastern Cape">Eastern Cape</option>
         <option value="Free State">Free State</option>
         <option value="Gauteng">Gauteng</option>
@@ -1794,14 +1983,14 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
       <label for="district">District<span class="requiredStar">*</span></label>
       <select id="district" disabled>
-        <option value="" selected>Select District</option>
+        <option value="" selected>Select one</option>
       </select>
     </div>
 
     <div id="genderWrap">
       <label for="gender">Gender<span class="requiredStar">*</span></label>
       <select id="gender" required>
-        <option value="" selected>Select Gender</option>
+        <option value="" selected>Select one</option>
         <option value="female">Female</option>
         <option value="male">Male</option>
         <option value="prefer_not_to_say">Prefer not to say</option>
@@ -1812,19 +2001,19 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     <div class="row" id="phoneRow">
       <div>
         <label for="cellphone">Your Cellphone<span class="requiredStar">*</span></label>
-        <input id="cellphone" inputmode="tel" placeholder="+27" required />
+        <input id="cellphone" inputmode="tel"  required />
    
       </div>
       <div id="guardianCellphoneWrap">
-        <label for="guardianCellphone">Guardian Cellphone<span class="optionalText">(Optional)</span></label>
-        <input id="guardianCellphone" inputmode="tel" placeholder="+27" />
+        <label for="guardianCellphone">Guardian Cellphone</label>
+        <input id="guardianCellphone" inputmode="tel"  />
       </div>
     </div>
 
     <div id="gradeWrap">
       <label for="grade">Grade<span class="requiredStar">*</span></label>
       <select id="grade" required>
-        <option value="" selected>Select Grade</option>
+        <option value="" selected>Select one</option>
         <option value="8">Grade 8</option>
         <option value="9">Grade 9</option>
         <option value="10">Grade 10</option>
@@ -1836,7 +2025,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     <div id="curriculumWrap">
       <label for="curriculum">Curriculum<span class="requiredStar">*</span></label>
       <select id="curriculum" required>
-        <option value="" selected>Select Curriculum</option>
+        <option value="" selected>Select one</option>
         <option value="CAPS">CAPS</option>
         <option value="IEB">IEB</option>
       </select>
@@ -1861,20 +2050,20 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
         <input id="otherReason" placeholder="Please tell us your reason for visiting" />
       </div>
 
-      <label for="guestMessage">Message<span class="optionalText">(Optional)</span></label>
+      <label for="guestMessage">Message</label>
       <textarea id="guestMessage" maxlength="255" rows="4" placeholder="Tell us more about your visit..."></textarea>
       <div class="charCount" id="guestMessageCount">255 characters remaining</div>
     </div>
 
     <div id="schoolNameWrap">
-      <label for="schoolName">School Name<span class="optionalText">(Optional)</span></label>
+      <label for="schoolName">School Name</label>
       <input id="schoolName" />
     </div>
 
     <div id="currentWrap">
-      <label for="currentMarkRange">Current Mark<span class="optionalText">(Optional)</span></label>
+      <label for="currentMarkRange">Current Mark</label>
       <select id="currentMarkRange">
-        <option value="" selected>Select Current Mark</option>
+        <option value="" selected>Select one</option>
         <option value="0-29">0-29</option>
         <option value="30-39">30-39</option>
         <option value="40-49">40-49</option>
@@ -1888,7 +2077,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     <div id="howHeardWrap">
       <label for="howDidYouHearAboutUs">How did you hear about us?<span class="requiredStar">*</span></label>
       <select id="howDidYouHearAboutUs" required>
-        <option value="" selected>Select an option</option>
+        <option value="" selected>Select one</option>
         <option value="tiktok">TikTok</option>
         <option value="facebook">Facebook</option>
         <option value="family_friends">Family/Friends</option>
@@ -2122,7 +2311,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
   function isValidSouthAfricanPhone(value) {
     const phone = normalizePhone(value);
-    return /^\+27[6-8][0-9]{8}$/.test(phone);
+    return /^\+[1-9][0-9]{6,14}$/.test(phone);
   }
 
   function makeGuestUsername(firstName, surname, email) {
@@ -2206,8 +2395,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     });
   }
 
-  ensurePlus27(cellphoneEl);
-  ensurePlus27(guardianCellEl);
+  // International phone controls are initialized after layout construction.
 
 
   function getPasswordStrength(password) {
@@ -2376,7 +2564,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   };
 
   function resetDistrict() {
-    districtEl.innerHTML = `<option value="" selected>Select District</option>`;
+    districtEl.innerHTML = `<option value="" selected>Select one</option>`;
     districtEl.disabled = true;
   }
 
@@ -2429,9 +2617,9 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   btn.onclick = async () => {
     const type = accountType();
 
-    const firstName = cleanSpaces(firstNameEl.value);
-    const surname = cleanSpaces(surnameEl.value);
-    const fullName = cleanSpaces(firstName + " " + surname);
+    const firstName = practiceIsOrg() ? "" : cleanSpaces(firstNameEl.value);
+    const surname = practiceIsOrg() ? "" : cleanSpaces(surnameEl.value);
+    const fullName = practiceIsOrg() ? cleanSpaces(document.getElementById("organizationName").value) : cleanSpaces(firstName + " " + surname);
     const email = emailEl.value.trim().toLowerCase();
 
     const usernameInput = cleanSpaces(usernameEl.value);
@@ -2464,18 +2652,20 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       email,
       password: passwordEl.value,
       accountType: type,
+      userCategory: document.getElementById("userCategory")?.value || "",
+      country: document.getElementById("registrationCountry")?.dataset.country || "",
       enrollmentStatus: type === "learner" ? "pending" : "not_required",
       phoneVerified: false,
 
       grade:
-        type === "learner" || type === "practice"
+        practiceIsLearner()
           ? gradeEl.value === ""
             ? null
             : Number(gradeEl.value)
           : null,
 
       curriculum:
-        type === "learner" || type === "practice"
+        practiceIsLearner()
           ? curriculum
           : "",
 
@@ -2495,38 +2685,38 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
           : "",
 
       schoolName:
-        type === "learner"
+        practiceIsLearner()
           ? schoolName
           : "",
 
       currentMarkRange:
-        type === "learner"
+        practiceIsLearner()
           ? currentMarkRange
           : "",
 
       howDidYouHearAboutUs:
-        type === "learner"
+        true
           ? howDidYouHearAboutUs
           : "",
 
       howDidYouHearAboutUsOther:
-        type === "learner" && howDidYouHearAboutUs === "other"
+        howDidYouHearAboutUs === "other"
           ? howDidYouHearAboutUsOther
           : "",
 
       gender:
-        type === "guest"
-          ? ""
-          : gender,
+        practiceIsLearner()
+          ? gender
+          : "",
 
       province,
       district,
 
-      cellphone: normalizePhone(cellphone),
+      cellphone: practiceFullPhone(cellphoneEl, cellphone),
 
       guardianCellphone:
-        type === "learner"
-          ? normalizePhone(guardianCellphone)
+        practiceIsLearner()
+          ? practiceFullPhone(guardianCellEl, guardianCellphone)
           : ""
     };
 
@@ -2534,7 +2724,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       return setMsg("Please choose an account type.", "error");
     }
 
-    if (!firstName || !surname) {
+    if (practiceIsOrg() ? !fullName : (!firstName || !surname)) {
       return setMsg("Please enter your first name and surname.", "error");
     }
 
@@ -2551,7 +2741,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     }
 
     if (!isValidSouthAfricanPhone(payload.cellphone)) {
-      return setMsg("Please enter a valid South African cellphone number in this format: +27821234567.", "error");
+      return setMsg("Please enter a valid international contact number, including the country code.", "error");
     }
 
     const strongPasswordRegex =
@@ -2569,7 +2759,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     }
 
     if (
-      (type === "learner" || type === "practice") &&
+      (practiceIsLearner()) &&
       (!Number.isInteger(payload.grade) ||
         payload.grade < 8 ||
         payload.grade > 12)
@@ -2577,7 +2767,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       return setMsg("Please select a grade from Grade 8 to Grade 12.", "error");
     }
 
-    if ((type === "learner" || type === "practice") && !payload.curriculum) {
+    if ((practiceIsLearner()) && !payload.curriculum) {
       return setMsg("Please select your curriculum: CAPS or IEB.", "error");
     }
 
@@ -2694,16 +2884,6 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   /* Remove any prior generated registrationStep sections from the normal flow. */
   card.querySelectorAll(".registrationStep").forEach(el=>el.remove());
 
-  const wizardTop=document.createElement("div");
-  wizardTop.className="wizardTop";
-  wizardTop.innerHTML=`
-    <div class="wizardStepText" id="wizardStepText">Step 1 of 2</div>
-    <div class="wizardTrack" aria-hidden="true">
-      <div class="wizardFill" id="wizardFill" style="width:50%"></div>
-    </div>
-  `;
-  intro?.insertAdjacentElement("afterend",wizardTop);
-
   function makeStep(n,title){
     const el=document.createElement("section");
     el.className="registrationStep";
@@ -2722,27 +2902,49 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     makeStep(2,"Secure your account")
   ];
 
-  const learnerOnlyCard=document.createElement("div");
-  learnerOnlyCard.className="learnerOnlyCard";
-  learnerOnlyCard.innerHTML=`
-    <div class="learnerOnlyText">
-      <p class="learnerOnlyTitle">Learner Account</p>
-      <p class="learnerOnlySub">Account type</p>
-    </div>
-    <div class="learnerOnlyCheck" aria-hidden="true">✓</div>
-  `;
-  steps[0].querySelector(".stepContent").appendChild(learnerOnlyCard);
-
   function move(step,nodes){
     const content=step.querySelector(".stepContent");
     nodes.filter(Boolean).forEach(node=>content.appendChild(node));
   }
 
+  const accountChoice=document.createElement("div");
+  accountChoice.id="userCategoryWrap";
+  accountChoice.innerHTML=`
+    <label for="userCategory">User Category<span class="requiredStar">*</span></label>
+    <select id="userCategory" required>
+      <option value="" selected disabled>Select one</option>
+      <option value="learner">Learner</option>
+      <option value="teacher">Teacher</option>
+      <option value="school">School</option>
+      <option value="organization">Organization</option>
+    </select>`;
+  const accountSelect=accountChoice.querySelector("select");
+  accountSelect.addEventListener("change",()=>{
+    const error=steps[0].querySelector(".stepMessage");
+    if(error) error.textContent="";
+  });
+
+  const countryWrap=document.createElement('div');
+  countryWrap.innerHTML='<label for="registrationCountry">Country<span class="requiredStar">*</span></label><input id="registrationCountry" required>';
+  const orgWrap=document.createElement('div');
+  orgWrap.innerHTML='<label for="organizationName">Name<span class="requiredStar">*</span></label><input id="organizationName">';
+  function applyCategory(){
+    const learner=practiceIsLearner(), org=practiceIsOrg();
+    firstNameRow.style.display=org?'none':''; orgWrap.style.display=org?'':'none';
+    orgWrap.querySelector('input').required=org;
+    ['firstName','surname'].forEach(id=>document.getElementById(id).required=!org);
+    ['genderWrap','gradeWrap','curriculumWrap','schoolNameWrap','currentWrap','guardianCellphoneWrap'].forEach(id=>{const node=document.getElementById(id);node.style.display=learner?'':'none';node.querySelectorAll('input,select').forEach(el=>{el.disabled=!learner;if(['grade','curriculum','gender'].includes(el.id))el.required=learner;});});
+    document.getElementById('phoneRow').classList.toggle('oneCol',!learner);
+  }
+  accountSelect.addEventListener('change',applyCategory);
   move(steps[0],[
+    accountChoice,
+    orgWrap,
     firstNameRow,
     usernameWrap,
     emailLabel,
     email,
+    countryWrap,
     saLabel,
     saRow,
     document.getElementById("saWrap"),
@@ -2756,6 +2958,12 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     document.getElementById("howHeardOtherWrap")
   ]);
 
+  saLabel.style.display='none'; saRow.style.display='none';
+  practiceCountrySelect(countryWrap.querySelector('input'),'ZA',code=>{
+    const radio=saRow.querySelector('input[value="'+(code==='ZA'?'yes':'no')+'"]');radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));
+    ['cellphone','guardianCellphone'].forEach(id=>practiceSetCountry(document.getElementById(id),code));
+  });
+  applyCategory();
   move(steps[1],[passwordRow]);
 
   /* Add inline eye buttons to password and confirm password. */
@@ -2811,7 +3019,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   finalActions.className="finalActions";
   finalActions.innerHTML=`
     <div class="leftSide">
-      <button class="wizardBackBtn" type="button">Back</button>
+
     </div>
     <div class="rightSide"></div>
   `;
@@ -2828,7 +3036,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   const finalLinks=document.createElement("div");
   finalLinks.className="finalLinks";
   finalLinks.innerHTML=`
-    <a href="login.html">Already have an account? Login</a>
+    <span>Already have an account? <a href="login.html">Login</a></span>
     <a href="forgot-password.html">Forgot password?</a>
   `;
   finalContent.appendChild(finalLinks);
@@ -2840,17 +3048,6 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     oldLinks.style.display="none";
   }
 
-  /* Next button for Step 1. */
-  const nav=document.createElement("div");
-  nav.className="wizardNavigation";
-  nav.innerHTML=`
-    <span></span>
-    <button class="wizardNextBtn" type="button">Next</button>
-  `;
-  steps[0].appendChild(nav);
-
-  let current=1;
-
   const value=id=>String(document.getElementById(id)?.value||"").trim();
 
   const setError=(n,text)=>{
@@ -2860,7 +3057,12 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
   function validate(step){
     if(step===1){
-      if(!value("firstName") || !value("surname")){
+      if(!accountSelect.value){
+        setError(1,"Please select a user category.");
+        accountSelect.focus();
+        return false;
+      }
+      if(practiceIsOrg() ? !value("organizationName") : (!value("firstName") || !value("surname"))){
         setError(1,"Please enter your first name and surname.");
         return false;
       }
@@ -2876,18 +3078,19 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
         setError(1,"Please enter your cellphone number.");
         return false;
       }
-      if(!value("gender")){
+      if(practiceIsLearner() && !value("gender")){
         setError(1,"Please select your gender.");
         return false;
       }
 
+      if(!document.getElementById("registrationCountry").dataset.country){setError(1,"Please select a country.");return false;}
       const inSA=document.querySelector('input[name="isSA"]:checked')?.value==="yes";
       if(inSA && (!value("province") || !value("district"))){
         setError(1,"Please select your province and district.");
         return false;
       }
 
-      if(!value("grade") || !value("curriculum")){
+      if(practiceIsLearner() && (!value("grade") || !value("curriculum"))){
         setError(1,"Please select your grade and curriculum.");
         return false;
       }
@@ -2910,51 +3113,26 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     return true;
   }
 
-  function show(step){
-    current=Math.max(1,Math.min(2,step));
-
-    steps.forEach(section=>{
-      section.classList.toggle(
-        "active",
-        Number(section.dataset.step)===current
-      );
-    });
-
-    const stepText=document.getElementById("wizardStepText");
-    const fill=document.getElementById("wizardFill");
-
-    if(stepText) stepText.textContent=`Step ${current} of 2`;
-    if(fill) fill.style.width=`${current===1?50:100}%`;
-
-    window.scrollTo({top:0,behavior:"smooth"});
+  // Both sections are visible; preserve the former first-step validation.
+  steps.forEach(section=>section.classList.add("active"));
+  if(registerBtn){
+    const submit=registerBtn.onclick;
+    registerBtn.onclick=function(event){
+      if(!validate(1)){
+        const error=steps[0].querySelector(".stepMessage");
+        error?.scrollIntoView({block:"center",behavior:"smooth"});
+        return;
+      }
+      return submit?.call(this,event);
+    };
   }
-
-  steps[0].querySelector(".wizardNextBtn")?.addEventListener("click",()=>{
-    if(validate(1)) show(2);
-  });
-
-  steps[1].querySelector(".wizardBackBtn")?.addEventListener("click",()=>{
-    show(1);
-  });
-
   document.addEventListener("keydown",event=>{
-    if(
-      event.key!=="Enter" ||
-      String(event.target?.tagName||"").toLowerCase()==="textarea" ||
-      document.body.classList.contains("googleSetupMode")
-    ) return;
-
+    if(event.key!=="Enter" || document.body.classList.contains("googleSetupMode") ||
+       !event.target?.matches?.("input:not([type=radio]):not([type=checkbox])")) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
+    if(!registerBtn?.disabled) registerBtn?.click();
+  });
 
-    if(current===1){
-      steps[0].querySelector(".wizardNextBtn")?.click();
-    }else{
-      registerBtn?.click();
-    }
-  },true);
-
-  show(1);
 })();
 </script>
 
@@ -3009,7 +3187,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
   const clean=v=>String(v??"").trim();
   const normalizePhone=v=>String(v||"").replace(/\s+/g,"");
-  const validPhone=v=>/^\+27[6-8][0-9]{8}$/.test(normalizePhone(v));
+  const validPhone=v=>/^\+[1-9][0-9]{6,14}$/.test(normalizePhone(v));
 
   const howHeardLabels={
     tiktok:"TikTok",
@@ -3068,11 +3246,6 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       star.className="oauthRequired";
       star.textContent="*";
       labelEl.appendChild(star);
-    }else if(opts.optional){
-      const optional=document.createElement("span");
-      optional.className="oauthOptional";
-      optional.textContent="(Optional)";
-      labelEl.appendChild(optional);
     }
 
     wrap.appendChild(labelEl);
@@ -3084,7 +3257,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
       const first=document.createElement("option");
       first.value="";
-      first.textContent=opts.placeholder || "Select an option";
+      first.textContent="Select one";
       el.appendChild(first);
 
       (opts.options||[]).forEach(([value,text])=>{
@@ -3100,6 +3273,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
         answers[key]=el.value;
 
         if(
+          key==="userCategory" ||
           key==="isSA" ||
           key==="province" ||
           key==="howDidYouHearAboutUs"
@@ -3114,7 +3288,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       el.placeholder=opts.placeholder || "";
       el.value=answers[key] ?? "";
       el.addEventListener("input",()=>{
-        answers[key]=el.value;
+        answers[key]=type==="tel" ? practiceFullPhone(el,el.value) : el.value;
       });
     }
 
@@ -3123,6 +3297,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 
     wrap.appendChild(el);
     container.appendChild(wrap);
+    if(type==="tel") practicePhone(el,answers.country||"ZA");
     return el;
   }
 
@@ -3142,7 +3317,12 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     continueBtn.disabled=false;
 
     const personal=createSection("Personal details");
+    field(personal,"User Category","userCategory","select",{
+      required:true, full:true,
+      options:[["learner","Learner"],["teacher","Teacher"],["school","School"],["organization","Organization"]]
+    });
 
+    if(["school","organization","other"].includes(answers.userCategory)){field(personal,"Name","organizationName","text",{required:true,full:true});}else{
     field(personal,"First name","firstName","text",{
       placeholder:"First name",
       required:true
@@ -3153,13 +3333,14 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       required:true
     });
 
+    }
     field(personal,"Username","username","text",{
       placeholder:"Username",
       required:true,
       full:true
     });
 
-    field(personal,"Gender","gender","select",{
+    if(answers.userCategory==="learner") field(personal,"Gender","gender","select",{
       required:true,
       options:[
         ["female","Female"],
@@ -3170,15 +3351,8 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       placeholder:"Select gender"
     });
 
-    field(personal,"Are you in South Africa?","isSA","select",{
-      required:true,
-      options:[
-        ["yes","Yes"],
-        ["no","No"]
-      ],
-      placeholder:"Select an option"
-    });
-
+    const countryEl=field(personal,"Country","country","text",{required:true,full:true});
+    practiceCountrySelect(countryEl,answers.country||"ZA",code=>{if(code!==answers.country){answers.country=code;answers.isSA=code==="ZA"?"yes":"no";answers.province="";answers.district="";answers.cellphone="";answers.guardianCellphone="";renderStep1();}});
     if(answers.isSA!=="no"){
       field(personal,"Province","province","select",{
         required:true,
@@ -3194,16 +3368,17 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     }
 
     field(personal,"Cellphone number","cellphone","tel",{
-      placeholder:"+27",
+      placeholder:"",
       required:true
     });
 
-    field(personal,"Guardian cellphone number","guardianCellphone","tel",{
-      placeholder:"+27",
+    if(answers.userCategory==="learner") field(personal,"Guardian cellphone number","guardianCellphone","tel",{
+      placeholder:"",
       optional:true
     });
 
-    const school=createSection("School information");
+    const school=createSection(answers.userCategory==="learner"?"School information":"Additional information");
+    if(answers.userCategory==="learner"){
 
     field(school,"Grade","grade","select",{
       required:true,
@@ -3235,6 +3410,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       optional:true
     });
 
+    }
     field(school,"How did you hear about us?","howDidYouHearAboutUs","select",{
       required:true,
       options:[
@@ -3306,14 +3482,14 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     const personalGrid=document.createElement("div");
     personalGrid.className="oauthConfirmGrid";
 
-    addConfirmItem(personalGrid,"First name",clean(answers.firstName));
-    addConfirmItem(personalGrid,"Surname",clean(answers.surname));
+    addConfirmItem(personalGrid,"User Category",({learner:"Learner",teacher:"Teacher",school:"School",organization:"Organization",other:"Other"})[answers.userCategory] || "");
+    if(["school","organization","other"].includes(answers.userCategory))addConfirmItem(personalGrid,"Name",clean(answers.organizationName));else{addConfirmItem(personalGrid,"First name",clean(answers.firstName));addConfirmItem(personalGrid,"Surname",clean(answers.surname));}
     addConfirmItem(personalGrid,"Username",clean(answers.username));
-    addConfirmItem(personalGrid,"Gender",clean(answers.gender).replaceAll("_"," "));
+    if(answers.userCategory==="learner") addConfirmItem(personalGrid,"Gender",clean(answers.gender).replaceAll("_"," "));
     addConfirmItem(
       personalGrid,
-      "South Africa",
-      answers.isSA==="yes" ? "Yes" : "No"
+      "Country",
+      practiceCountryOptions().find(c=>c[0]===answers.country)?.[1]||answers.country
     );
 
     if(answers.isSA!=="no"){
@@ -3322,7 +3498,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     }
 
     addConfirmItem(personalGrid,"Cellphone",normalizePhone(answers.cellphone));
-    addConfirmItem(
+    if(answers.userCategory==="learner") addConfirmItem(
       personalGrid,
       "Guardian cellphone",
       normalizePhone(answers.guardianCellphone||"")
@@ -3336,6 +3512,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     const schoolGrid=document.createElement("div");
     schoolGrid.className="oauthConfirmGrid";
 
+    if(answers.userCategory==="learner"){
     addConfirmItem(schoolGrid,"Grade",`Grade ${clean(answers.grade)}`);
     addConfirmItem(schoolGrid,"Curriculum",clean(answers.curriculum));
     addConfirmItem(schoolGrid,"School name",clean(answers.schoolName));
@@ -3347,6 +3524,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
         : ""
     );
 
+    }
     const heard=clean(answers.howDidYouHearAboutUs);
     const heardLabel=
       heard==="other"
@@ -3368,17 +3546,23 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     const note=document.createElement("p");
     note.className="oauthConfirmNote";
     note.textContent=
-      "Please check your details. Once you confirm, your learner account will be registered and your learning content will load.";
+      "Please check your details. Once you confirm, your account will be registered and your learning content will load.";
     answerArea.appendChild(note);
   }
 
   function validate(){
-    if(!clean(answers.firstName)){
+    if(!["learner","teacher","school","organization"].includes(answers.userCategory)){
+      setStatus("Please select a user category.");
+      return false;
+    }
+    const org=["school","organization","other"].includes(answers.userCategory);
+    if(org&&!clean(answers.organizationName)){setStatus("Please enter your name.");return false;}
+    if(!org&&!clean(answers.firstName)){
       setStatus("Please enter your first name.");
       return false;
     }
 
-    if(!clean(answers.surname)){
+    if(!org&&!clean(answers.surname)){
       setStatus("Please enter your surname.");
       return false;
     }
@@ -3388,7 +3572,7 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       return false;
     }
 
-    if(!clean(answers.gender)){
+    if(answers.userCategory==="learner"&&!clean(answers.gender)){
       setStatus("Please select your gender.");
       return false;
     }
@@ -3409,23 +3593,23 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
     }
 
     if(!validPhone(answers.cellphone)){
-      setStatus("Please enter a valid South African cellphone number, for example +27821234567.");
+      setStatus("Please enter a valid international contact number, including the country code.");
       return false;
     }
 
     if(clean(answers.guardianCellphone)&&!validPhone(answers.guardianCellphone)){
-      setStatus("Please enter a valid guardian cellphone number, for example +27821234567.");
+      setStatus("Please enter a valid international guardian contact number.");
       return false;
     }
 
     const grade=Number(answers.grade);
 
-    if(!Number.isInteger(grade)||grade<8||grade>12){
+    if(answers.userCategory==="learner"&&(!Number.isInteger(grade)||grade<8||grade>12)){
       setStatus("Please select your grade.");
       return false;
     }
 
-    if(!["CAPS","IEB"].includes(clean(answers.curriculum).toUpperCase())){
+    if(answers.userCategory==="learner"&&!["CAPS","IEB"].includes(clean(answers.curriculum).toUpperCase())){
       setStatus("Please select CAPS or IEB.");
       return false;
     }
@@ -3447,24 +3631,27 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
   }
 
   function buildPayload(){
-    const firstName=clean(answers.firstName||me.firstName);
-    const surname=clean(answers.surname||me.surname);
+    const org=["school","organization","other"].includes(answers.userCategory);
+    const firstName=org?"":clean(answers.firstName||me.firstName);
+    const surname=org?"":clean(answers.surname||me.surname);
 
     return {
       accountType:"learner",
+      userCategory:clean(answers.userCategory),
       firstName,
       surname,
-      fullName:clean(`${firstName} ${surname}`),
+      fullName:org?clean(answers.organizationName):clean(`${firstName} ${surname}`),
+      country:answers.country||"ZA",
       username:clean(answers.username||me.username),
       province:answers.isSA==="no" ? "" : clean(answers.province),
       district:answers.isSA==="no" ? "" : clean(answers.district),
-      gender:clean(answers.gender),
+      gender:answers.userCategory==="learner"?clean(answers.gender):"",
       cellphone:normalizePhone(answers.cellphone),
-      guardianCellphone:normalizePhone(answers.guardianCellphone||""),
-      grade:Number(answers.grade),
-      curriculum:clean(answers.curriculum),
-      schoolName:clean(answers.schoolName),
-      currentMarkRange:clean(answers.currentMarkRange),
+      guardianCellphone:answers.userCategory==="learner"?normalizePhone(answers.guardianCellphone||""):"",
+      grade:answers.userCategory==="learner"?Number(answers.grade):null,
+      curriculum:answers.userCategory==="learner"?clean(answers.curriculum):"",
+      schoolName:answers.userCategory==="learner"?clean(answers.schoolName):"",
+      currentMarkRange:answers.userCategory==="learner"?clean(answers.currentMarkRange):"",
       howDidYouHearAboutUs:clean(answers.howDidYouHearAboutUs),
       howDidYouHearAboutUsOther:
         clean(answers.howDidYouHearAboutUs)==="other"
@@ -3630,10 +3817,13 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
       }
 
       answers={
+        userCategory:me.userCategory||"",
         firstName:me.firstName||"",
         surname:me.surname||"",
         username:me.username||"",
-        isSA:"yes",
+        country:me.country||"ZA",
+        organizationName:me.fullName||"",
+        isSA:!me.country||me.country==="ZA"?"yes":"no",
         province:me.province||"",
         district:me.district||"",
         gender:me.gender||"",
@@ -3668,5 +3858,6 @@ body.googleSetupMode.oauthInitialLoading #oauthFinishLoader{
 })();
 </script>
 
+<script>practicePhone(document.getElementById("cellphone")); practicePhone(document.getElementById("guardianCellphone"));</script>
 </body>
 </html>
