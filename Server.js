@@ -444,6 +444,15 @@ async function sendNewRegistrationNotification(user, source = "Registration form
   const learnerNumber =
     user.learnerNumber || user.studentNumber || "Not assigned";
   const heardAboutUs = howDidYouHearAboutUsLabel(user);
+  const countryCode = String(user.country || "").trim().toUpperCase();
+  let countryName = countryCode || "Not provided";
+  if (/^[A-Z]{2}$/.test(countryCode)) {
+    try {
+      countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(countryCode) || countryCode;
+    } catch { /* Keep the stored country code if name resolution is unavailable. */ }
+  }
+  const isLearnerCategory = String(user.userCategory || "learner").toLowerCase() === "learner";
+  const schoolName = String(user.schoolName || "").trim() || "Not provided";
 
   await sendEmail({
     to: SUPPORT_NOTIFICATION_EMAIL,
@@ -455,6 +464,8 @@ async function sendNewRegistrationNotification(user, source = "Registration form
       `Email: ${user.email || ""}`,
       `Account Type: ${user.accountType || ""}`,
       `User Category: ${user.userCategory || "learner"}`,
+      `Country: ${countryName}`,
+      ...(isLearnerCategory ? [`School Name: ${schoolName}`] : []),
       `Grade: ${gradeText}`,
       `Curriculum: ${user.curriculum || "Not provided"}`,
       `Learner / Practice Number: ${learnerNumber}`,
@@ -471,6 +482,8 @@ async function sendNewRegistrationNotification(user, source = "Registration form
         <p><strong>Email:</strong> ${escapeEmailHtml(user.email || "")}</p>
         <p><strong>Account Type:</strong> ${escapeEmailHtml(user.accountType || "")}</p>
         <p><strong>User Category:</strong> ${escapeEmailHtml(user.userCategory || "learner")}</p>
+        <p><strong>Country:</strong> ${escapeEmailHtml(countryName)}</p>
+        ${isLearnerCategory ? `<p><strong>School Name:</strong> ${escapeEmailHtml(schoolName)}</p>` : ""}
         <p><strong>Grade:</strong> ${escapeEmailHtml(gradeText)}</p>
         <p><strong>Curriculum:</strong> ${escapeEmailHtml(user.curriculum || "Not provided")}</p>
         <p><strong>Learner / Practice Number:</strong> ${escapeEmailHtml(learnerNumber)}</p>
