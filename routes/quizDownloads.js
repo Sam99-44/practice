@@ -1,14 +1,3 @@
-
-
-
-
-
-
-
-
-// routes/quizDownloads.js
-// Authenticated, on-demand question paper and memorandum PDFs.
-// This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
 import { mkdtemp, writeFile, readFile, stat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -407,6 +396,27 @@ mjx-container[jax="SVG"] g[data-mml-node="mtable"] > g > svg{overflow:visible}
 @page:first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-center{content:none}}
 `;
 
+// Objectives belong to the online learning experience, not the printable paper.
+// The dedicated quiz.learningObjectives field is intentionally never rendered.
+// Older quizzes may also contain a labelled objectives section in notes/instructions.
+function pdfObjectiveHeading(line) {
+  const heading = clean(line).replace(/^\[\[NOTE_ROLE:[^\]]+\]\]\s*/i, '')
+    .replace(/<\/?(?:strong|b|em|i|u|h[1-6])>/gi, '')
+    .replace(/^\s*#{1,6}\s+/, '').replace(/\*\*|__/g, '').trim();
+  return /^(?:(?:learning|lesson|assessment|quiz)\s+)?objectives?\s*(?::.*)?$/i.test(heading);
+}
+function omitPdfObjectives(value) {
+  const original = clean(value);
+  const lines = original.split(/\n|<br\s*\/?\s*>|\[br\]/gi);
+  if (!lines.some(pdfObjectiveHeading)) return original;
+  let omitting = false;
+  return lines.filter(line => {
+    if (pdfObjectiveHeading(line)) { omitting = true; return false; }
+    if (omitting && /^(?:#{1,6}\s+|\*\*|__)?(?:general\s+instructions|instructions|information|questions|memorandum|notes)\s*(?:\*\*|__)?\s*:?\s*(?:\*\*|__)?\s*$/i.test(line.trim())) omitting = false;
+    return !omitting;
+  }).join('\n').trim();
+}
+
 export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   if (!['questions', 'memo'].includes(kind)) throw fail(400, 'Unknown PDF type.');
   if (!Array.isArray(quiz.questions) || !quiz.questions.length) throw fail(422, 'This quiz does not contain any questions.');
@@ -424,7 +434,9 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
     const image = quizImageMarkup(q, images);
     if (type === 'note') {
       const role = original.match(/^\s*\[\[NOTE_ROLE:(instruction|main|information|subquestion)\]\]/i)?.[1]?.toLowerCase();
-      return `<section class="note${role === 'main' ? ' note-main' : ''}">${rich(original)}${image}</section>`;
+      const printableNote = omitPdfObjectives(original);
+      if (!printableNote && original) return '';
+      return `<section class="note${role === 'main' ? ' note-main' : ''}">${rich(printableNote)}${image}</section>`;
     }
     index += 1;
     const points = Math.max(0, Number(q.points) || 0);
@@ -449,7 +461,7 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
     quiz.practiceLevel === 'foundation' || (!quiz.practiceLevel && quiz.difficulty === 'easy') ? 'Foundation' : 'Advanced';
   const assessmentCode = clean(quiz.assessmentCode) || 'Practice [Online] Quiz';
   const subject = [quiz.grade ? `Grade ${quiz.grade}` : '', clean(quiz.subject), clean(quiz.curriculum)].filter(Boolean).join(' · ');
-  const instructions = clean(quiz.assessmentInstructions || quiz.instructions);
+  const instructions = omitPdfObjectives(quiz.assessmentInstructions || quiz.instructions);
   const title = clean(quiz.title) || clean(quiz.topic) || clean(quiz.subject) || 'Practice Quiz';
   const coverTitleSize = title.length > 65 ? 29 : title.length > 42 ? 36 : title.length > 25 ? 43 : 52;
   const topic = clean(quiz.topic);
