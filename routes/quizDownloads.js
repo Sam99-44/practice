@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 // routes/quizDownloads.js
 // Authenticated, on-demand question paper and memorandum PDFs.
 // This file never modifies quizzes, results, accounts or payment records.
@@ -343,8 +347,8 @@ button,input,select,textarea{font-family:inherit}
 h1{font-size:20px;font-weight:700}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
 @page{size:auto;margin:0}
 /* Three text watermarks per content page, repeated by the browser in print. */
-.watermark.watermark-pair{position:fixed;inset:0;transform:none;z-index:-1;pointer-events:none;opacity:.12;width:100%!important;height:100%;max-width:none;overflow:hidden;font-family:"Inter",sans-serif;font-weight:400;font-size:clamp(22px,5vw,39px);line-height:1.2;color:#414141}
-.watermark-line{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-36deg);white-space:nowrap;display:block}.watermark-line-top{top:22%}.watermark-line-middle{top:50%}.watermark-line-bottom{top:78%}.watermark-practice{color:#b9a366}.watermark-online{color:#414141}
+.watermark.watermark-pair{position:fixed;inset:0;transform:none;z-index:-1;pointer-events:none;opacity:1;width:100%!important;height:100%;max-width:none;overflow:hidden;font-family:"Inter",sans-serif;font-weight:400;font-size:clamp(22px,5vw,39px);line-height:1.2;color:#414141}
+.watermark-line{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(-36deg);white-space:nowrap;display:block}.watermark-line-top{top:22%}.watermark-line-middle{top:50%}.watermark-line-bottom{top:78%}.watermark-practice{color:#f7f4ed}.watermark-online{color:#e8e8e8}
 @media screen{.po-paper-sheet > .watermark.watermark-pair{position:absolute!important;inset:0!important;transform:none!important;width:100%!important;height:100%!important;z-index:0!important;font-size:39px!important}}
 @media print{.watermark.watermark-pair{font-size:39px}}
 .brand-logo{display:block;width:165px;max-width:100%;height:auto}
