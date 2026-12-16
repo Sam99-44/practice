@@ -57,8 +57,9 @@ export function checkDownloadAccess(quiz, user, kind, now = Date.now()) {
   if (user.role !== 'learner' || !['learner', 'practice'].includes(user.accountType)) {
     throw fail(403, 'You do not have access to this download.');
   }
-  if (!Number.isInteger(Number(user.grade)) || Number(user.grade) < 8 || Number(user.grade) > 12 ||
-      Number(quiz.grade) !== Number(user.grade)) {
+  const browse = ["teacher", "school", "organization"].includes(user.userCategory) && user.onboardingCompleted === true && user.emailVerified === true && Number(quiz.grade)>=8 && Number(quiz.grade)<=12;
+  if (!browse && (!Number.isInteger(Number(user.grade)) || Number(user.grade) < 8 || Number(user.grade) > 12 ||
+      Number(quiz.grade) !== Number(user.grade))) {
     throw fail(403, 'This quiz is not available for your grade.');
   }
   if (quiz.isPublished !== true || quiz.isFrozen === true ||
@@ -579,7 +580,7 @@ export function registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit
     try {
       const [quiz, user] = await Promise.all([
         Quiz.findById(req.params.id).lean(),
-        User.findById(req.user.userId).select('role grade accountType subscriptionStatus paidUntil premium premiumExpiresAt').lean()
+        User.findById(req.user.userId).select('role grade accountType userCategory onboardingCompleted emailVerified subscriptionStatus paidUntil premium premiumExpiresAt').lean()
       ]);
       checkDownloadAccess(quiz, user, kind);
       if (kind === 'memo' && !['admin', 'editor', 'tester'].includes(user.role)) {
