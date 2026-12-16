@@ -9365,7 +9365,7 @@ window.poShowSuccess = function(title, message) {
   }
   // Export the same A4 preview pages in the learner's browser. No server browser,
   // third-party script download or print dialog is required. The content is captured
-  // at 240 dpi; the three watermarks are written separately as actual PDF text.
+  // at 240 dpi; the faint watermarks are flattened into opaque page pixels.
   const PDF_PX_PER_MM = 96 / 25.4;
   const PDF_W = 210 * PDF_PX_PER_MM, PDF_H = 297 * PDF_PX_PER_MM;
   const PDF_PT_W = 210 * 72 / 25.4, PDF_PT_H = 297 * 72 / 25.4;
@@ -9505,31 +9505,44 @@ window.poShowSuccess = function(title, message) {
     } finally { clearTimeout(timeout); }
     checkCancelled(signal);
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d',{alpha:true,willReadFrequently:true});
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
     if (!ctx) throw Error('This browser does not support direct PDF export.');
     try {
+      // Bake the watermark into an opaque white page, behind the question ink.
+      // No PDF transparency, soft masks or separate watermark objects are needed.
+      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+      if (!sheet.cover) {
+        ctx.save();
+        ctx.scale(width/PDF_W,height/PDF_H);
+        ctx.font='400 39px Inter, Arial, sans-serif';
+        ctx.textBaseline='middle';ctx.textAlign='left';
+        const first='Practice ', second='[Online]';
+        const firstWidth=ctx.measureText(first).width;
+        const totalWidth=firstWidth+ctx.measureText(second).width;
+        for (const fraction of [.22,.50,.78]) {
+          ctx.save();ctx.translate(PDF_W/2,PDF_H*fraction);ctx.rotate(-36*Math.PI/180);
+          ctx.fillStyle='#f7f4ed';ctx.fillText(first,-totalWidth/2,0);
+          ctx.fillStyle='#e8e8e8';ctx.fillText(second,-totalWidth/2+firstWidth,0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       ctx.drawImage(image,0,0,width,height);
       const rgba=ctx.getImageData(0,0,width,height).data;
-      const pixels=width*height,rgb=new Uint8Array(pixels*3),alpha=new Uint8Array(pixels);
-      let visible=0,ink=0,transparent=0;
-      for (let i=0,j=0,k=0;i<rgba.length;i+=4,j+=3,k++) {
-        const a=rgba[i+3]; alpha[k]=a;
+      const rgb=new Uint8Array(width*height*3);
+      let ink=0;
+      for (let i=0,j=0;i<rgba.length;i+=4,j+=3) {
         rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];
-        if (a>0) visible++;
-        if (a>120 && Math.min(rgba[i],rgba[i+1],rgba[i+2])<180) ink++;
-        if (a<255) transparent++;
+        if (Math.min(rgba[i],rgba[i+1],rgba[i+2])<180) ink++;
       }
-      if (!visible || ink<15 || (!sheet.cover && transparent<100)) throw Error('A page could not be rendered correctly. Use Print PDF instead.');
-      // Deflate lossless RGB and, for content, a soft alpha mask. Transparent page
-      // content is placed over real vector watermark text in the exported PDF.
-      const compress=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-      const [color,mask]=await Promise.all([compress(rgb),sheet.cover?Promise.resolve(null):compress(alpha)]);
-      return {width,height,color,mask,cover:sheet.cover};
+      if (ink<15) throw Error('A page could not be rendered correctly. Use Print PDF instead.');
+      const color=new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+      return {width,height,color,cover:sheet.cover};
     } finally { canvas.width=0;canvas.height=0;image.removeAttribute('src'); }
   }
 
-  // Small PDF 1.4 writer: A4 media boxes, compressed image streams and selectable
-  // vector watermark text. Offsets are measured in bytes, not JS string length.
+  // Small PDF 1.4 writer: A4 media boxes and opaque compressed RGB images.
+  // Offsets are measured in bytes, not JS string length.
   function createDirectPdfWriter(pageCount) {
     const chunks=[pdfBytes('%PDF-1.4\n'),new Uint8Array([37,226,227,207,211,10])];
     let offset=chunks.reduce((n,x)=>n+x.length,0);
@@ -9540,41 +9553,24 @@ window.poShowSuccess = function(title, message) {
       if(stream){append(`${body.slice(0,-2)} /Length ${stream.length} >>\nstream\n`);append(stream);append('\nendstream\nendobj\n');}
       else append(body+'\nendobj\n');
     }
-    const ids=Array.from({length:pageCount},(_,i)=>5+4*i);
+    const ids=Array.from({length:pageCount},(_,i)=>3+3*i);
     object(1,'<< /Type /Catalog /Pages 2 0 R >>');
     object(2,`<< /Type /Pages /Count ${pageCount} /Kids [${ids.map(id=>`${id} 0 R`).join(' ')}] >>`);
-    // PDF standard sans-serif font, regular weight. Real text, not a bitmap.
-    object(3,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-    object(4,'<< /Type /ExtGState /ca 0.12 /CA 0.12 >>');
     const W=pdfNum(PDF_PT_W),H=pdfNum(PDF_PT_H);
-    const theta=36*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta),size=39*72/96;
-    // Standard Helvetica widths for the exact two brand strings, in font units.
-    const textWidth=(667+333+556+500+278+222+500+556+278+278+778+556+222+222+556+556+278)*size/1000;
-    function watermark() {
-      let commands='q /WmAlpha gs\n';
-      for (const fraction of [.22,.50,.78]) {
-        const x=PDF_PT_W/2-c*textWidth/2+s*size*.30;
-        const y=PDF_PT_H*(1-fraction)-s*textWidth/2-c*size*.30;
-        commands+=`BT /WmFont ${pdfNum(size)} Tf ${pdfNum(c)} ${pdfNum(s)} ${pdfNum(-s)} ${pdfNum(c)} ${pdfNum(x)} ${pdfNum(y)} Tm 0.72549 0.63922 0.4 rg (Practice ) Tj 0.2549 0.2549 0.2549 rg ([Online]) Tj ET\n`;
-      }
-      return commands+'Q\n';
-    }
     let current=0;
     return {
       addPage(raster) {
-        const page=ids[current++],contents=page+1,picture=page+2,mask=page+3;
-        const {width,height,color,cover}=raster;
-        object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /PageImage ${picture} 0 R >> /Font << /WmFont 3 0 R >> /ExtGState << /WmAlpha 4 0 R >> >> /Contents ${contents} 0 R >>`);
-        const stream=pdfBytes((cover?'':watermark())+`q ${W} 0 0 ${H} 0 0 cm /PageImage Do Q\n`);
+        const page=ids[current++],contents=page+1,picture=page+2;
+        const {width,height,color}=raster;
+        object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /PageImage ${picture} 0 R >> >> /Contents ${contents} 0 R >>`);
+        const stream=pdfBytes(`q ${W} 0 0 ${H} 0 0 cm /PageImage Do Q\n`);
         object(contents,'<< >>',stream);
-        object(picture,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode${raster.mask?` /SMask ${mask} 0 R`:''} >>`,color);
-        if(raster.mask)object(mask,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode >>`,raster.mask);
-        else object(mask,'null');
+        object(picture,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode >>`,color);
         if(offset>180*1024*1024)throw Error('This PDF is too large for direct download. Use Print PDF instead.');
       },
       finish() {
         if(current!==pageCount)throw Error('The PDF could not be completed.');
-        const start=offset,count=5+4*pageCount;
+        const start=offset,count=3+3*pageCount;
         append(`xref\n0 ${count}\n0000000000 65535 f \n`);
         for(let i=1;i<count;i++)append(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
         append(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
