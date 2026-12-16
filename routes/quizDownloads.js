@@ -10,6 +10,12 @@
 // Authenticated, on-demand question paper and memorandum PDFs.
 // This file never modifies quizzes, results, accounts or payment records.
 import { readFileSync } from 'node:fs';
+import { mkdtemp, writeFile, readFile, stat, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { randomBytes } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const execFileAsync = promisify(execFile);
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createQuizVisualRenderer } from './quizPdfVisuals.js';
@@ -386,7 +392,18 @@ mjx-container[jax="SVG"] g[data-mml-node="mtable"] > g > svg{overflow:visible}
 .cover-publication{text-align:center;font-size:10px;font-weight:400;line-height:1.45;color:#000}
 .cover-author,.cover-use-title{font-weight:600}.cover-use-title{margin-top:5px}
 .po-document-site{display:none}
-@media print{body>.po-document-site{display:block;position:fixed;top:7mm;right:17mm;z-index:-1;font:400 10px/1.4 Inter,sans-serif;color:#000;white-space:nowrap}.assessment-cover{z-index:0;background:#f8f3e7!important}}
+@media print{
+  body>.po-document-site{display:none!important}
+  .assessment-cover{z-index:0;background:#f8f3e7!important;height:297mm!important;min-height:0!important}
+  .assessment-content{padding:6mm 17mm 7mm!important}
+  .watermark.watermark-pair{top:-10mm;bottom:-10mm;height:297mm}
+}
+@page{size:A4;margin:10mm 0;
+  @top-left{content:var(--po-assessment-code);font:400 10px Inter,sans-serif;color:#000;padding-left:17mm;vertical-align:bottom;padding-bottom:1mm}
+  @top-right{content:"www.practiceonline.co.za";font:400 10px Inter,sans-serif;color:#000;padding-right:17mm;vertical-align:bottom;padding-bottom:1mm}
+  @bottom-center{content:counter(page);font:400 10px Inter,sans-serif;color:#000;vertical-align:top;padding-top:1mm}
+}
+@page:first{margin:0;@top-left{content:none}@top-right{content:none}@bottom-center{content:none}}
 `;
 
 export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
@@ -437,14 +454,68 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   const topic = clean(quiz.topic);
   const coverSubject = clean(quiz.subject) || 'Practice [Online]';
   const coverGrade = quiz.grade ? `Grade ${String(quiz.grade).padStart(2, '0')}` : 'All grades';
-  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title" style="--cover-title-size:${coverTitleSize}px">${escapeHtml(title)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><div class="cover-publication"><div class="cover-author">Authored and published by Practice [Online]</div><div>© ${new Date().getFullYear()} Practice Online. All rights reserved.</div><div class="cover-use-title">Conditions of Use</div><div>This document is provided for personal educational and revision purposes only. No part of this publication may be reproduced for commercial purposes, redistributed, resold or republished without prior written permission from Practice Online.</div></div></div></section>`;
+  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title" style="--cover-title-size:${coverTitleSize}px">${escapeHtml(title)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><div class="cover-publication"><div class="cover-author">Authored and published by Practice [Online]</div><div>© ${new Date().getFullYear()} Practice Online. All rights reserved.</div><div class="cover-use-title">Conditions of Use</div><div>This document is provided for personal educational and revision purposes only. No part of this publication may be reproduced for commercial purposes, redistributed, resold or republished without prior written permission from Practice Online.</div></div></div></section>`;
   const html = `<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` +
-    `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}</style></head><body>` +
+    `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}@page{@top-left{content:"${assessmentCode.replace(/[^a-zA-Z0-9 _-]/g, "")}"}}@page:first{@top-left{content:none}}</style></head><body>` +
     `${cover}<div class="po-document-site">www.practiceonline.co.za</div><div class="watermark watermark-pair" aria-hidden="true"><span class="watermark-line watermark-line-top"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-middle"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-bottom"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span></div><main class="assessment-content">` +
     (instructions ? `<section class="instructions"><h2>Instructions</h2>${rich(instructions)}</section>` : '') +
     sections.join('') + `<div class="end-paper">END OF ${memo ? 'MEMORANDUM' : 'QUESTION PAPER'}</div></main></body></html>`;
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw fail(422, 'This assessment is too large to print.');
   return html;
+}
+
+// Flatten server-generated PDFs into a single opaque RGB image per page.
+// Ghostscript is required only for this direct binary-download route; the normal
+// browser export already rasterizes its pages and does not use this process.
+// Never fall back to sending the editable intermediate PDF if protection fails.
+export async function protectQuizPdf(pdf, signal) {
+  const dir = await mkdtemp(join(tmpdir(), 'po-quiz-pdf-'));
+  const input = join(dir, 'source.pdf');
+  const raster = join(dir, 'raster.pdf');
+  const output = join(dir, 'protected.pdf');
+  const gs = process.env.PDF_GHOSTSCRIPT_EXECUTABLE || 'gs';
+  const common = ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE'];
+  const run = args => execFileAsync(gs, [...common, ...args], {
+    signal, timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true
+  });
+  try {
+    if (signal.aborted) throw fail(503, 'The download took too long. Please try again.');
+    await writeFile(input, pdf, { mode: 0o600 });
+    // pdfimage24 renders ALL page marks together; there is no separate logo,
+    // text object, or transparent watermark left in the saved document.
+    await run(['-sDEVICE=pdfimage24', '-r300', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4',
+      `-sOutputFile=${raster}`, input]);
+    if ((await stat(raster)).size > 180 * 1024 * 1024) throw fail(422, 'This protected PDF is too large to download.');
+    // Allow high-quality printing, but restrict copy, annotations and editing.
+    // No password is required to open; these permissions are advisory in PDF readers.
+    const ownerPassword = randomBytes(24).toString('hex');
+    await run(['-sDEVICE=pdfwrite', '-dAutoRotatePages=/None', '-dDownsampleColorImages=false',
+      '-dDownsampleGrayImages=false', '-dDownsampleMonoImages=false',
+      '-sColorConversionStrategy=LeaveColorUnchanged', '-dAutoFilterColorImages=false',
+      '-dColorImageFilter=/FlateEncode', '-dCompatibilityLevel=1.6',
+      '-dEncryptionR=3', '-dKeyLength=128', `-sOwnerPassword=${ownerPassword}`, '-sUserPassword=',
+      '-dPermissions=-1852', `-sOutputFile=${output}`, raster]);
+    if (signal.aborted) throw fail(503, 'The download took too long. Please try again.');
+    const info = await stat(output);
+    if (info.size > 180 * 1024 * 1024) throw fail(422, 'This protected PDF is too large to download.');
+    const protectedPdf = await readFile(output);
+    if (protectedPdf.subarray(0, 5).toString() !== '%PDF-' || !protectedPdf.includes(Buffer.from('/Encrypt'))) {
+      throw fail(503, 'The protected PDF could not be prepared. Please try again.');
+    }
+    return protectedPdf;
+  } catch (error) {
+    if (signal.aborted) throw fail(503, 'The download took too long. Please try again.');
+    if (error.status) throw error;
+    if (error.code === 'ENOENT') {
+      console.error('[quiz-pdf] Ghostscript executable unavailable. Install Ghostscript or configure PDF_GHOSTSCRIPT_EXECUTABLE.');
+      throw fail(503, 'The protected PDF service is unavailable. Please use the document preview download.');
+    }
+    // Avoid logging command arguments, which contain the random owner password.
+    console.error('[quiz-pdf] Protected PDF conversion failed.', { code: error.code, name: error.name });
+    throw fail(503, 'The protected PDF could not be prepared. Please try again.');
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 export async function renderPdf(html, filename, signal) {
@@ -502,7 +573,7 @@ export function registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit
     if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({ message: 'Invalid quiz ID.' });
     let occupied = false;
     const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 39000);
+    const deadline = setTimeout(() => controller.abort(), req.query.format === 'preview' ? 39000 : 85000);
     const cancelOnClose = () => { if (!res.writableEnded) controller.abort(); };
     res.once('close', cancelOnClose);
     try {
@@ -526,7 +597,8 @@ export function registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit
         if (controller.signal.aborted || res.destroyed) return;
         return res.status(200).json({ html, filename });
       }
-      const buffer = await renderPdf(html, code, controller.signal);
+      const rawPdf = await renderPdf(html, code, controller.signal);
+      const buffer = await protectQuizPdf(rawPdf, controller.signal);
       if (res.destroyed) return;
       if (controller.signal.aborted) throw fail(503, 'The download took too long. Please try again.');
       if (buffer.subarray(0, 5).toString() !== '%PDF-') throw new Error('Chromium did not return a PDF');
