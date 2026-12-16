@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createQuizVisualRenderer } from './quizPdfVisuals.js';
+import Result from '../models/Result.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_ALL_IMAGE_BYTES = 24 * 1024 * 1024;
@@ -37,7 +38,7 @@ function hasDatedPaidAccess(user, now) {
     (user.premium === true && Date.parse(user.premiumExpiresAt) > now);
 }
 
-// Strict download policy. Practice memos may be used for revision before attempting;
+// Strict download policy. Learners must submit before accessing a memorandum;
 // a scheduled marks-release date must nevertheless be respected.
 export function checkDownloadAccess(quiz, user, kind, now = Date.now()) {
   if (!user) throw fail(401, 'Please sign in again.');
@@ -378,6 +379,14 @@ mjx-container[jax="SVG"] g[data-mml-node="mtable"] > g > svg{overflow:visible}
 @media print{html,body{width:100%;max-width:none;height:auto;margin:0!important;padding:0!important;background:#fff}.assessment-cover{width:100%;max-width:none;height:100vh;min-height:0;aspect-ratio:auto;margin:0;padding:16mm 14mm 14mm;border:0;box-shadow:none;page:auto}.assessment-cover .cover-title{font-size:var(--cover-title-size,58px)}.cover-kicker{font-size:13px}.cover-grade{font-size:25px}.cover-kind{font-size:19px}.cover-art{margin:8mm auto 10mm;width:100%}.cover-footer{left:14mm;right:14mm;bottom:10mm}.cover-mask{print-color-adjust:exact}.assessment-content{width:100%;padding:16mm 17mm 17mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}}
 
 .end-paper{text-align:center;font-size:9pt;letter-spacing:.08em;font-weight:600;color:#000000;border:0;padding-top:0;margin:12pt 0 0;break-inside:avoid-page}.end-paper::before{content:".......................................";display:block;font-size:16pt;font-weight:600;letter-spacing:1pt;line-height:1;margin-bottom:8pt;color:#000000}
+
+/* Publication details and running website header. */
+.assessment-cover .cover-footer{position:static!important;display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:0 0 auto;margin:0;color:#000;font-family:Inter,sans-serif;line-height:1.4}
+.assessment-cover .cover-art{margin-bottom:4mm!important}
+.cover-publication{text-align:center;font-size:10px;font-weight:400;line-height:1.45;color:#000}
+.cover-author,.cover-use-title{font-weight:600}.cover-use-title{margin-top:5px}
+.po-document-site{display:none}
+@media print{body>.po-document-site{display:block;position:fixed;top:7mm;right:17mm;z-index:-1;font:400 10px/1.4 Inter,sans-serif;color:#000;white-space:nowrap}.assessment-cover{z-index:0;background:#f8f3e7!important}}
 `;
 
 export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
@@ -428,10 +437,10 @@ export async function buildQuizPdfHtml(quiz, kind, images = new Map()) {
   const topic = clean(quiz.topic);
   const coverSubject = clean(quiz.subject) || 'Practice [Online]';
   const coverGrade = quiz.grade ? `Grade ${String(quiz.grade).padStart(2, '0')}` : 'All grades';
-  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title" style="--cover-title-size:${coverTitleSize}px">${escapeHtml(title)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><span class="cover-site">practiceonline.co.za</span></div></section>`;
+  const cover = `<section class="assessment-cover" aria-label="Cover page"><div class="cover-mask" aria-hidden="true"></div><div class="cover-kicker">${escapeHtml(coverSubject)}</div><h1 class="cover-title" style="--cover-title-size:${coverTitleSize}px">${escapeHtml(title)}</h1><div class="cover-grade">${escapeHtml(coverGrade)}</div><div class="cover-kind">${memo ? 'Memorandum' : 'Questions'}</div><img class="cover-art" src="${COVER_ART}" alt="Illustration of mathematics books and geometry instruments"><div class="cover-footer"><span class="cover-code">${escapeHtml(assessmentCode)}</span><div class="cover-publication"><div class="cover-author">Authored and published by Practice [Online]</div><div>© ${new Date().getFullYear()} Practice Online. All rights reserved.</div><div class="cover-use-title">Conditions of Use</div><div>This document is provided for personal educational and revision purposes only. No part of this publication may be reproduced for commercial purposes, redistributed, resold or republished without prior written permission from Practice Online.</div></div></div></section>`;
   const html = `<!doctype html><html lang="en-ZA"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">` +
     `<title>${escapeHtml(assessmentCode)} - ${memo ? 'Memo' : 'Questions'}</title><style>${getInterCss()}${PRINT_CSS}</style></head><body>` +
-    `${cover}<div class="watermark watermark-pair" aria-hidden="true"><span class="watermark-line watermark-line-top"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-middle"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-bottom"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span></div><main class="assessment-content">` +
+    `${cover}<div class="po-document-site">www.practiceonline.co.za</div><div class="watermark watermark-pair" aria-hidden="true"><span class="watermark-line watermark-line-top"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-middle"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span><span class="watermark-line watermark-line-bottom"><span class="watermark-practice">Practice</span> <span class="watermark-online">[Online]</span></span></div><main class="assessment-content">` +
     (instructions ? `<section class="instructions"><h2>Instructions</h2>${rich(instructions)}</section>` : '') +
     sections.join('') + `<div class="end-paper">END OF ${memo ? 'MEMORANDUM' : 'QUESTION PAPER'}</div></main></body></html>`;
   if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw fail(422, 'This assessment is too large to print.');
@@ -502,6 +511,10 @@ export function registerQuizDownloads(app, { authRequired, Quiz, User, rateLimit
         User.findById(req.user.userId).select('role grade accountType subscriptionStatus paidUntil premium premiumExpiresAt').lean()
       ]);
       checkDownloadAccess(quiz, user, kind);
+      if (kind === 'memo' && !['admin', 'editor', 'tester'].includes(user.role)) {
+        const submitted = await Result.exists({ userId: req.user.userId, quizId: quiz._id, isAdminAttempt: { $ne: true } });
+        if (!submitted) throw fail(403, 'Complete and submit this quiz to unlock the memorandum.');
+      }
       if (!Array.isArray(quiz.questions) || !quiz.questions.length || quiz.questions.length > MAX_BLOCKS) throw fail(422, 'This quiz cannot be printed.');
       if (activeJobs >= PDF_CONCURRENCY) throw fail(503, 'The PDF service is busy. Please try again shortly.');
       activeJobs += 1; occupied = true;
