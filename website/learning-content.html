@@ -9305,14 +9305,14 @@ window.poShowSuccess = function(title, message) {
   const panel = document.getElementById('quizzesPanel');
   if (!panel) return;
   // Screen-only paper view. Keep the original document intact for browser printing.
-  function paginatePreview(frame) {
+  function paginatePreview(frame, code) {
     const doc = frame.contentDocument;
     const cover = doc.querySelector('.assessment-cover');
     const content = doc.querySelector('main.assessment-content');
     if (!cover || !content) return () => {};
     const style = doc.createElement('style');
     style.textContent = `
-      @media print { .po-paper-preview { display:none!important } }
+      @media print { body > * { display:none!important } }
       @media screen {
         html,body { background:#e5e7eb!important; width:100%!important; max-width:none!important; }
         body.po-paged-ready > .assessment-cover, body.po-paged-ready > .assessment-content,
@@ -9332,6 +9332,10 @@ window.poShowSuccess = function(title, message) {
         .po-paper-sheet { background:white; padding:16mm 17mm 17mm; height:auto; }
         .po-paper-sheet .po-sheet-content { position:relative; z-index:1; display:flow-root; }
         .po-paper-sheet > .po-document-site { display:block;position:absolute;top:7mm;right:17mm;z-index:2;font:400 10px/1.4 Inter,sans-serif;color:#000;white-space:nowrap; }
+        .po-paper-sheet > .po-document-code, .po-paper-sheet > .po-document-page { position:absolute;z-index:2;font:400 10px/1.4 Inter,sans-serif;color:#000;white-space:nowrap; }
+        .po-paper-sheet > .po-document-code { top:7mm;left:17mm; }
+        .po-paper-sheet > .po-document-page { bottom:7mm;left:0;right:0;text-align:center; }
+        .po-paper-stack .assessment-cover .cover-code { display:none!important; }
         .po-paper-stack .assessment-cover .cover-footer { position:static!important; }
         .po-paper-stack .options { grid-template-columns:repeat(2,minmax(0,1fr)); margin-left:22pt; }
         .po-paper-stack .watermark.watermark-pair { inset:0!important; top:0!important; left:0!important; width:100%!important; height:100%!important; transform:none!important; font-size:39px!important; }
@@ -9345,11 +9349,13 @@ window.poShowSuccess = function(title, message) {
     preview.append(stack); doc.body.append(preview);
     stack.append(cover.cloneNode(true));
     const watermark = doc.querySelector('body > .watermark');
-    let sheet, inner;
+    let sheet, inner, pageNumber = 1;
     function nextSheet() {
       sheet = doc.createElement('section'); sheet.className = 'po-paper-sheet';
       if (watermark) sheet.append(watermark.cloneNode(true));
       const site = doc.createElement('div'); site.className = 'po-document-site'; site.textContent = 'www.practiceonline.co.za'; sheet.append(site);
+      const header = doc.createElement('div'); header.className = 'po-document-code'; header.textContent = code || ''; sheet.append(header);
+      const footer = doc.createElement('div'); footer.className = 'po-document-page'; footer.textContent = String(++pageNumber); sheet.append(footer);
       inner = doc.createElement('div'); inner.className = 'po-sheet-content';
       sheet.append(inner); stack.append(sheet);
     }
@@ -9376,14 +9382,14 @@ window.poShowSuccess = function(title, message) {
   }
   // Export the same A4 preview pages in the learner's browser. No server browser,
   // third-party script download or print dialog is required. The content is captured
-  // at 240 dpi; the faint watermarks are flattened into opaque page pixels.
+  // at 300 dpi; the faint watermarks are flattened into opaque page pixels.
   const PDF_PX_PER_MM = 96 / 25.4;
   const PDF_W = 210 * PDF_PX_PER_MM, PDF_H = 297 * PDF_PX_PER_MM;
   const PDF_PT_W = 210 * 72 / 25.4, PDF_PT_H = 297 * 72 / 25.4;
   const PDF_TOP = 16 * PDF_PX_PER_MM, PDF_BOTTOM = 17 * PDF_PX_PER_MM;
   const PDF_SIDE = 17 * PDF_PX_PER_MM;
   const PDF_CONTENT_H = PDF_H - PDF_TOP - PDF_BOTTOM;
-  const PDF_SCALE = 2.5;
+  const PDF_SCALE = 300 / 96;
   const pdfEncoder = new TextEncoder();
   const pdfNum = n => Number(n.toFixed(5)).toString();
   const pdfBytes = value => typeof value === 'string' ? pdfEncoder.encode(value) : value;
@@ -9456,7 +9462,7 @@ window.poShowSuccess = function(title, message) {
       stack.style.zoom = '1';
       const cover = stack.querySelector(':scope > .assessment-cover');
       if (!cover) throw Error('The cover page is missing.');
-      sheets.push({cover:true,node:cover.cloneNode(true)});
+      sheets.push({cover:true,node:cover.cloneNode(true),background:doc.defaultView.getComputedStyle(cover).backgroundColor});
       for (const sheet of stack.querySelectorAll(':scope > .po-paper-sheet')) {
         const inner = sheet.querySelector('.po-sheet-content');
         if (!inner || !inner.children.length) continue;
@@ -9465,14 +9471,14 @@ window.poShowSuccess = function(title, message) {
       }
     } finally { stack.style.zoom = originalZoom; }
     if (sheets.length < 2) throw Error('The document has no question pages.');
-    if (sheets.length > 200) throw Error('This document is too long for direct download. Use Print PDF instead.');
+    if (sheets.length > 200) throw Error('This document is too long for direct download. Please try again or contact support.');
     return {doc,css,sheets};
   }
 
   // The backend already embeds its fonts, mathematical SVGs and question images.
   // SVG foreignObject lets the browser paint the formatted HTML without calling
   // print() or loading assessment HTML as executable code.
-  async function capturePdfSheet(plan, sheet, signal) {
+  async function capturePdfSheet(plan, sheet, signal, code, pageNumber) {
     checkCancelled(signal);
     const doc = plan.doc;
     const root = doc.createElement('div'); root.className = 'po-export-root';
@@ -9492,7 +9498,10 @@ window.poShowSuccess = function(title, message) {
     `;
     root.append(style);
     if (sheet.cover) {
-      root.style.background='#f8f3e7';
+      root.style.background=sheet.background;
+      const coverColorStyle=doc.createElement('style');
+      coverColorStyle.textContent=`.po-export-root .assessment-cover,.po-export-root .cover-mask{background:${sheet.background}!important}.po-export-root .cover-code{display:none!important}`;
+      root.append(coverColorStyle);
       const stack=doc.createElement('div'); stack.className='po-paper-stack';
       stack.append(sheet.node.cloneNode(true)); root.append(stack);
     } else {
@@ -9516,12 +9525,12 @@ window.poShowSuccess = function(title, message) {
     } finally { clearTimeout(timeout); }
     checkCancelled(signal);
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true,colorSpace:'srgb'});
     if (!ctx) throw Error('This browser does not support direct PDF export.');
     try {
       // Bake the watermark into an opaque white page, behind the question ink.
       // No PDF transparency, soft masks or separate watermark objects are needed.
-      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+      ctx.fillStyle=sheet.cover ? sheet.background : '#ffffff';ctx.fillRect(0,0,width,height);
       if (!sheet.cover) {
         ctx.save();
         ctx.scale(width/PDF_W,height/PDF_H);
@@ -9544,6 +9553,8 @@ window.poShowSuccess = function(title, message) {
         ctx.font='400 10px Inter, Arial, sans-serif';ctx.fillStyle='#000000';
         ctx.textAlign='right';ctx.textBaseline='top';
         ctx.fillText('www.practiceonline.co.za',PDF_W-PDF_SIDE,7*PDF_PX_PER_MM);
+        ctx.textAlign='left';ctx.fillText(String(code||''),PDF_SIDE,7*PDF_PX_PER_MM);
+        ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(String(pageNumber),PDF_W/2,PDF_H-7*PDF_PX_PER_MM);
         ctx.restore();
       }
       const rgba=ctx.getImageData(0,0,width,height).data;
@@ -9553,7 +9564,7 @@ window.poShowSuccess = function(title, message) {
         rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];
         if (Math.min(rgba[i],rgba[i+1],rgba[i+2])<180) ink++;
       }
-      if (ink<15) throw Error('A page could not be rendered correctly. Use Print PDF instead.');
+      if (ink<15) throw Error('A page could not be rendered correctly. Please try again or contact support.');
       const color=new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
       return {width,height,color,cover:sheet.cover};
     } finally { canvas.width=0;canvas.height=0;image.removeAttribute('src'); }
@@ -9561,52 +9572,129 @@ window.poShowSuccess = function(title, message) {
 
   // Small PDF 1.4 writer: A4 media boxes and opaque compressed RGB images.
   // Offsets are measured in bytes, not JS string length.
-  function createDirectPdfWriter(pageCount) {
-    const chunks=[pdfBytes('%PDF-1.4\n'),new Uint8Array([37,226,227,207,211,10])];
+  // PDF Standard Security Handler, revision 4 (AES-128, empty open password).
+  // These permissions deter editing/copying in compliant readers. They are NOT DRM.
+  const pdfJoin = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0; for (const part of parts) { out.set(part, at); at += part.length; }
+    return out;
+  };
+  const pdfHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  const pdfRandom = n => crypto.getRandomValues(new Uint8Array(n));
+  // MD5 and RC4 are required by the PDF R4 password-derivation specification only;
+  // actual PDF object streams use the browser's native AES-CBC implementation.
+  const pdfMd5K = Array.from({length:64}, (_,i) => Math.floor(Math.abs(Math.sin(i+1))*4294967296)>>>0);
+  function pdfMd5(input) {
+    const data = new Uint8Array(Math.ceil((input.length + 9)/64)*64);
+    data.set(input); data[input.length]=128;
+    const view=new DataView(data.buffer);
+    view.setUint32(data.length-8,(input.length*8)>>>0,true);
+    view.setUint32(data.length-4,Math.floor(input.length/536870912),true);
+    let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+    const shifts=[[7,12,17,22],[5,9,14,20],[4,11,16,23],[6,10,15,21]];
+    for(let offset=0;offset<data.length;offset+=64){
+      let a=a0,b=b0,c=c0,d=d0;
+      for(let i=0;i<64;i++){
+        let f,g; const round=i>>>4;
+        if(round===0){f=(b&c)|(~b&d);g=i;}
+        else if(round===1){f=(d&b)|(~d&c);g=(5*i+1)%16;}
+        else if(round===2){f=b^c^d;g=(3*i+5)%16;}
+        else {f=c^(b|~d);g=(7*i)%16;}
+        const x=(a+f+pdfMd5K[i]+view.getUint32(offset+g*4,true))>>>0;
+        const s=shifts[round][i%4];
+        a=d;d=c;c=b;b=(b+((x<<s)|(x>>>(32-s))))>>>0;
+      }
+      a0=(a0+a)>>>0;b0=(b0+b)>>>0;c0=(c0+c)>>>0;d0=(d0+d)>>>0;
+    }
+    const out=new Uint8Array(16), result=new DataView(out.buffer);
+    [a0,b0,c0,d0].forEach((value,i)=>result.setUint32(i*4,value,true));return out;
+  }
+  function pdfRc4(key,input){
+    const s=Uint8Array.from({length:256},(_,i)=>i), out=new Uint8Array(input.length);
+    let j=0;for(let i=0;i<256;i++){j=(j+s[i]+key[i%key.length])&255;[s[i],s[j]]=[s[j],s[i]];}
+    let i=0;j=0;
+    for(let k=0;k<input.length;k++){i=(i+1)&255;j=(j+s[i])&255;[s[i],s[j]]=[s[j],s[i]];out[k]=input[k]^s[(s[i]+s[j])&255];}
+    return out;
+  }
+  function pdfPasswordRounds(key,bytes){
+    let output=pdfRc4(key,bytes);
+    for(let i=1;i<=19;i++)output=pdfRc4(key.map(b=>b^i),output);
+    return output;
+  }
+  function pdfHash50(bytes){let hash=pdfMd5(bytes);for(let i=0;i<50;i++)hash=pdfMd5(hash);return hash;}
+  function createPdfSecurity(){
+    if(!globalThis.crypto?.subtle)throw Error('Protected PDF export requires a secure browser connection.');
+    const padding=Uint8Array.from([0x28,0xbf,0x4e,0x5e,0x4e,0x75,0x8a,0x41,0x64,0x00,0x4e,0x56,0xff,0xfa,0x01,0x08,0x2e,0x2e,0x00,0xb6,0xd0,0x68,0x3e,0x80,0x2f,0x0c,0xa9,0xfe,0x64,0x53,0x69,0x7a]);
+    const permissions=-1852; // High-quality printing allowed; editing, copying and annotations disallowed.
+    const p=new Uint8Array(4);new DataView(p.buffer).setInt32(0,permissions,true);
+    const id=pdfRandom(16), owner=pdfPasswordRounds(pdfHash50(pdfRandom(32)),padding);
+    const fileKey=pdfHash50(pdfJoin(padding,owner,p,id));
+    const user=pdfJoin(pdfPasswordRounds(fileKey,pdfMd5(pdfJoin(padding,id))),new Uint8Array(16));
+    return {
+      id:pdfHex(id),
+      dictionary:`<< /Filter /Standard /V 4 /R 4 /Length 128 /O <${pdfHex(owner)}> /U <${pdfHex(user)}> /P ${permissions} /EncryptMetadata true /CF << /StdCF << /CFM /AESV2 /AuthEvent /DocOpen /Length 16 >> >> /StmF /StdCF /StrF /StdCF >>`,
+      async encryptStream(objectId,bytes){
+        const suffix=Uint8Array.from([objectId&255,(objectId>>>8)&255,(objectId>>>16)&255,0,0,0x73,0x41,0x6c,0x54]);
+        const key=await crypto.subtle.importKey('raw',pdfMd5(pdfJoin(fileKey,suffix)),{name:'AES-CBC'},false,['encrypt']);
+        const iv=pdfRandom(16);
+        const encrypted=await crypto.subtle.encrypt({name:'AES-CBC',iv},key,bytes);
+        return pdfJoin(iv,new Uint8Array(encrypted));
+      }
+    };
+  }
+
+  async function createDirectPdfWriter(pageCount) {
+    const security=createPdfSecurity();
+    const encryptId=4+3*pageCount;
+    const chunks=[pdfBytes('%PDF-1.6\n'),new Uint8Array([37,226,227,207,211,10])];
     let offset=chunks.reduce((n,x)=>n+x.length,0);
     const offsets=[0];
     function append(value){const bytes=pdfBytes(value);chunks.push(bytes);offset+=bytes.length;}
-    function object(id,body,stream){
+    async function object(id,body,stream){
+      if(stream)stream=await security.encryptStream(id,stream);
       offsets[id]=offset;append(`${id} 0 obj\n`);
       if(stream){append(`${body.slice(0,-2)} /Length ${stream.length} >>\nstream\n`);append(stream);append('\nendstream\nendobj\n');}
       else append(body+'\nendobj\n');
     }
-    const ids=Array.from({length:pageCount},(_,i)=>3+3*i);
-    object(1,'<< /Type /Catalog /Pages 2 0 R >>');
-    object(2,`<< /Type /Pages /Count ${pageCount} /Kids [${ids.map(id=>`${id} 0 R`).join(' ')}] >>`);
+    const ids=Array.from({length:pageCount},(_,i)=>4+3*i);
+    const srgb=Uint8Array.from(atob('AAACTGxjbXMEQAAAbW50clJHQiBYWVogB+oADAAQAA4ADAAkYWNzcEFQUEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1sY21zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZGVzYwAAAQgAAAA2Y3BydAAAAUAAAABMd3RwdAAAAYwAAAAUY2hhZAAAAaAAAAAsclhZWgAAAcwAAAAUYlhZWgAAAeAAAAAUZ1hZWgAAAfQAAAAUclRSQwAAAggAAAAgZ1RSQwAAAggAAAAgYlRSQwAAAggAAAAgY2hybQAAAigAAAAkbWx1YwAAAAAAAAABAAAADGVuVVMAAAAaAAAAHABzAFIARwBCACAAYgB1AGkAbAB0AC0AaQBuAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAADAAAAAcAE4AbwAgAGMAbwBwAHkAcgBpAGcAaAB0ACwAIAB1AHMAZQAgAGYAcgBlAGUAbAB5WFlaIAAAAAAAAPbWAAEAAAAA0y1zZjMyAAAAAAABDEIAAAXe///zJQAAB5MAAP2Q///7of///aIAAAPcAADAblhZWiAAAAAAAABvoAAAOPUAAAOQWFlaIAAAAAAAACSfAAAPhAAAtsNYWVogAAAAAAAAYpcAALeHAAAY2XBhcmEAAAAAAAMAAAACZmYAAPKnAAANWQAAE9AAAApbY2hybQAAAAAAAwAAAACj1wAAVHsAAEzNAACZmgAAJmYAAA9c'),c=>c.charCodeAt(0));
+    await object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+    await object(2,`<< /Type /Pages /Count ${pageCount} /Kids [${ids.map(id=>`${id} 0 R`).join(' ')}] >>`);
+    await object(3,'<< /N 3 /Alternate /DeviceRGB >>',srgb);
     const W=pdfNum(PDF_PT_W),H=pdfNum(PDF_PT_H);
     let current=0;
     return {
-      addPage(raster) {
+      async addPage(raster) {
         const page=ids[current++],contents=page+1,picture=page+2;
         const {width,height,color}=raster;
-        object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /PageImage ${picture} 0 R >> >> /Contents ${contents} 0 R >>`);
+        await object(page,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /PageImage ${picture} 0 R >> >> /Contents ${contents} 0 R >>`);
         const stream=pdfBytes(`q ${W} 0 0 ${H} 0 0 cm /PageImage Do Q\n`);
-        object(contents,'<< >>',stream);
-        object(picture,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode >>`,color);
-        if(offset>180*1024*1024)throw Error('This PDF is too large for direct download. Use Print PDF instead.');
+        await object(contents,'<< >>',stream);
+        await object(picture,`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace [/ICCBased 3 0 R] /BitsPerComponent 8 /Filter /FlateDecode >>`,color);
+        if(offset>180*1024*1024)throw Error('This PDF is too large for direct download. Please try again or contact support.');
       },
-      finish() {
+      async finish() {
         if(current!==pageCount)throw Error('The PDF could not be completed.');
-        const start=offset,count=3+3*pageCount;
+        await object(encryptId,security.dictionary);
+        const start=offset,count=encryptId+1;
         append(`xref\n0 ${count}\n0000000000 65535 f \n`);
         for(let i=1;i<count;i++)append(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
-        append(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+        append(`trailer\n<< /Size ${count} /Root 1 0 R /Encrypt ${encryptId} 0 R /ID [<${security.id}> <${security.id}>] >>\nstartxref\n${start}\n%%EOF\n`);
         return new Blob(chunks,{type:'application/pdf'});
       }
     };
   }
   async function downloadPreviewPdf(frame,kind,code,signal,onProgress) {
-    if(typeof CompressionStream!=='function')throw Error('Direct PDF downloading is not supported by this browser. Use Print PDF instead.');
+    if(typeof CompressionStream!=='function')throw Error('Direct PDF downloading is not supported by this browser. Please try again or contact support.');
     await frame.contentDocument.fonts.ready;
     checkCancelled(signal);
-    const plan=makePdfPlan(frame),writer=createDirectPdfWriter(plan.sheets.length);
+    const plan=makePdfPlan(frame),writer=await createDirectPdfWriter(plan.sheets.length);
     for (let i=0;i<plan.sheets.length;i++) {
       checkCancelled(signal);onProgress(i+1,plan.sheets.length);await nextPaint();
-      writer.addPage(await capturePdfSheet(plan,plan.sheets[i],signal));
+      await writer.addPage(await capturePdfSheet(plan,plan.sheets[i],signal,code,i+1));
     }
     checkCancelled(signal);
-    const blob=writer.finish();
+    const blob=await writer.finish();
     const name=String(code||'Practice-Online').replace(/[^a-zA-Z0-9_-]/g,'-').slice(0,70);
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download=`${name}-${kind==='memo'?'Memo':'Questions'}.pdf`;
@@ -9621,11 +9709,10 @@ window.poShowSuccess = function(title, message) {
     const title = document.createElement('strong'); title.textContent = heading;
     const actions = document.createElement('div'); actions.className = 'po-document-actions';
     const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Download PDF'; save.disabled = true;
-    const printFallback = document.createElement('button'); printFallback.type = 'button'; printFallback.textContent = 'Print PDF'; printFallback.hidden = true;
     const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close';
     const status = document.createElement('div'); status.className = 'po-document-export-status'; status.setAttribute('role','status'); status.setAttribute('aria-live','polite'); status.hidden = true;
     const frame = document.createElement('iframe'); frame.title = 'Assessment document preview';
-    frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
+    frame.setAttribute('sandbox', 'allow-same-origin');
     frame.referrerPolicy = 'no-referrer';
     let stopPreview = () => {}, exporting = null, ready = false, disposed = false;
     function updateStatus(text, error = false) {
@@ -9637,7 +9724,7 @@ window.poShowSuccess = function(title, message) {
         await frame.contentDocument.fonts.ready;
         await Promise.all([...frame.contentDocument.images].map(img => img.decode()));
         if(disposed) return;
-        stopPreview(); stopPreview = paginatePreview(frame);
+        stopPreview(); stopPreview = paginatePreview(frame, code);
         ready = true; save.disabled = false;
       } catch {
         if(!disposed) updateStatus('The preview could not fully load. Please close it and try again.',true);
@@ -9646,28 +9733,25 @@ window.poShowSuccess = function(title, message) {
     save.addEventListener('click', async () => {
       if(!ready || exporting || disposed) return;
       const controller = new AbortController(); exporting = controller;
-      save.disabled = true; save.textContent = 'Preparing PDF…'; printFallback.hidden = true;
+      save.disabled = true; save.textContent = 'Preparing PDF…';
       updateStatus('Preparing your document…');
       try {
         await downloadPreviewPdf(frame,kind,code,controller.signal,(page,total)=>updateStatus(`Preparing page ${page} of ${total}…`));
-        if(!disposed) updateStatus('PDF download started.');
+        if(!disposed) updateStatus('PDF download started. Open the saved PDF to print it.');
       } catch(error) {
         if(!disposed && error.name !== 'AbortError') {
           console.warn('Practice [Online] direct PDF export:',error);
-          updateStatus('Direct download could not finish. Please try again or use Print PDF.',true);
-          printFallback.hidden = false;
+          updateStatus('Protected PDF download could not finish. Please try again or contact support.',true);
         }
       } finally {
         if(exporting === controller) exporting = null;
         if(!disposed) { save.disabled = false; save.textContent = 'Download PDF'; }
       }
     });
-    // An explicit fallback is available only if a browser cannot export safely.
-    // The main Download PDF button never opens the print dialog.
-    printFallback.addEventListener('click', () => { if(ready && !exporting) { frame.contentWindow.focus(); frame.contentWindow.print(); } });
+    // Print the downloaded PDF in a PDF reader; do not export an unflattened preview.
     close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => { disposed = true; exporting?.abort(); stopPreview(); frame.srcdoc = ''; dialog.remove(); }, {once:true});
-    actions.append(save, printFallback, close); toolbar.append(title, actions); dialog.append(toolbar, status, frame);
+    actions.append(save, close); toolbar.append(title, actions); dialog.append(toolbar, status, frame);
     frame.srcdoc = html; document.body.append(dialog); dialog.showModal();
   }
   panel.addEventListener('click', async event => {
