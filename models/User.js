@@ -2,10 +2,14 @@
 
 
 
+
+
+
+
 import mongoose from "mongoose";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const saPhoneRegex = /^\+27[6-8][0-9]{8}$/;
+const saPhoneRegex = /^\+[1-9][0-9]{6,14}$/;
 
 const UserSchema = new mongoose.Schema(
   {
@@ -62,6 +66,10 @@ const UserSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
+
+    userCategory: { type: String, enum: ["learner", "teacher", "school", "organization"], default: "learner" },
+    country: { type: String, uppercase: true, trim: true, match: /^[A-Z]{2}$/, default: "ZA" },
+    categoryWelcomeClaimedAt: { type: Date, default: null },
 
     enrollmentStatus: {
       type: String,
@@ -513,7 +521,7 @@ UserSchema.pre("validate", function (next) {
     } else if (!saPhoneRegex.test(this.cellphone)) {
       return next(
         new Error(
-          "Please enter a valid South African cellphone number. Example: +27821234567"
+          "Please enter a valid international contact number."
         )
       );
     }
@@ -524,7 +532,7 @@ UserSchema.pre("validate", function (next) {
     ) {
       return next(
         new Error(
-          "Please enter a valid guardian cellphone number. Example: +27821234567"
+          "Please enter a valid international guardian contact number."
         )
       );
     }
@@ -536,7 +544,13 @@ UserSchema.pre("validate", function (next) {
     const isGuest =
       this.accountType === "guest";
 
-    if (isLearner || isPractice) {
+    const isNonLearner = ["teacher", "school", "organization"].includes(this.userCategory);
+    if (isNonLearner) {
+      this.grade = null; this.curriculum = ""; this.gender = "";
+      this.guardianCellphone = ""; this.schoolName = ""; this.currentMarkRange = "";
+      this.enrollmentStatus = "not_required";
+    }
+    if ((isLearner || isPractice) && !isNonLearner) {
       if (!isPasswordlessVerifiedAccount) {
         if (
           this.grade === null ||
@@ -589,7 +603,7 @@ UserSchema.pre("validate", function (next) {
       }
 
       if (
-        this.isNew &&
+        !isNonLearner && this.isNew &&
         (!this.enrollmentStatus ||
           this.enrollmentStatus === "not_required")
       ) {
