@@ -6920,6 +6920,7 @@ html body #resultsPanel .results-search-wrap > #portalResultsSearch{padding-left
 <div class="po-page-heading" style="--page-accent:#3563A6"><span class="po-page-icon" aria-hidden="true"><svg aria-hidden="true" class="po-page-symbol" fill="none" focusable="false" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><rect height="17" rx="1.5" width="14" x="6" y="3"></rect><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg></span><div><h2>Quizzes</h2><p>Choose a topic and practise at your level.</p></div></div>
 <div id="gradeText" style="display:none">Loading...</div>
 <div class="controls embedded-quiz-controls">
+<div class="control-field" id="poBrowseGradeWrap" hidden style="display:none"><label for="poBrowseGrade">Grade</label><select id="poBrowseGrade"><option value="all">All Grades</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select></div>
 <div class="control-field">
 <label for="search">Assessment code</label>
 <div class="po-quiz-search-wrap"><svg aria-hidden="true" class="po-quiz-search-icon" fill="none" viewbox="0 0 24 24">
@@ -7663,6 +7664,12 @@ function loadQuizCache(){
 function hydrateFromPayload(me, rawQuizzes, rawResults, renderImmediately = true){
   document.getElementById("gradeText").textContent = "Grade: " + (me?.grade || "-");
 
+  const browse = ["teacher","school","organization"].includes(me?.userCategory);
+  const gradeWrap = document.getElementById("poBrowseGradeWrap");
+  const gradeSelect = document.getElementById("poBrowseGrade");
+  gradeWrap.hidden = !browse; gradeWrap.style.display = browse ? "" : "none";
+  if (!browse) gradeSelect.value = "all";
+  gradeSelect.onchange = apply;
   const allAssessments = Array.isArray(rawQuizzes) ? preprocessQuizzes(rawQuizzes, me) : [];
 
   // Quizzes and Grade Challenges are separate learner sections.
@@ -7742,7 +7749,8 @@ function apply(){
         const matchesDiff = selectedDiff === "all" || x._practiceType === selectedDiff;
         const matchesAccess = selectedAccess === "all" || x._accessLevel === selectedAccess;
         const matchesPeriod = isWithinPeriod(x._timeValue, selectedPeriod);
-        return matchesSearch && matchesTopic && matchesPaper && matchesDiff && matchesAccess && matchesPeriod;
+        const selectedGrade = document.getElementById("poBrowseGrade")?.value || "all";
+        return (selectedGrade === "all" || String(x.grade) === selectedGrade) && matchesSearch && matchesTopic && matchesPaper && matchesDiff && matchesAccess && matchesPeriod;
       });
 
       if(!filteredQuizzes.length) return null;
