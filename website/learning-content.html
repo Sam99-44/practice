@@ -6748,6 +6748,8 @@ html body .content-area > .portal-panel:not(.active) .portal-new-loader-ring spa
 #quizzesPanel .po-quiz-download:hover:not(:disabled){background:#edf2f8;color:#3563a6;}
 #quizzesPanel .po-quiz-download:focus-visible{outline:2px solid #3563a6;outline-offset:2px;}
 #quizzesPanel .po-quiz-download:disabled{opacity:.45;cursor:not-allowed;}
+#quizzesPanel .po-quiz-download[data-po-memo-locked="true"]:not(:disabled){color:#9ca3af!important;}
+#quizzesPanel .po-quiz-download[data-po-memo-locked="true"]:not(:disabled) img{opacity:.55;}
 #quizzesPanel .po-quiz-download-status{flex-basis:100%;margin:0;color:#475569;font:400 11px/1.45 Inter,Arial,sans-serif;}
 #quizzesPanel .po-quiz-download-status[data-state="error"]{color:#a52626;}
 #quizzesPanel .po-quiz-download-status:empty{display:none;}
@@ -7375,6 +7377,7 @@ let quizzes = [];
 let gradeChallenges = [];
 const gradeChallengeListEl = document.getElementById("gradeChallengeList");
 let resultsMap = {};
+let submittedMemoQuizIds = new Set();
 let ratingsMap = {};
 let diff = "all";
 let renderToken = 0;
@@ -7656,9 +7659,13 @@ function hydrateFromPayload(me, rawQuizzes, rawResults, renderImmediately = true
 
   const safeResults = Array.isArray(rawResults) ? rawResults : [];
   resultsMap = {};
+  submittedMemoQuizIds = new Set();
   safeResults.forEach(r => {
     const id = r.quizId?._id || r.quizId;
-    if(id) resultsMap[id] = r;
+    if(id) {
+      resultsMap[id] = r;
+      if(r.isAdminAttempt !== true) submittedMemoQuizIds.add(String(id));
+    }
   });
 
   rebuildGroupedTopics();
@@ -7775,6 +7782,7 @@ function buildAssessmentCard(q, i){
   const bestScore = getBestScore(result);
   const achievement = getAchievement(bestScore);
   const lastAttempt = formatLastAttempt(result);
+  const memoLocked = !submittedMemoQuizIds.has(String(q._id));
 
   return `
     <article class="assessment-card ${isLocked ? "locked" : ""}">
@@ -7825,7 +7833,7 @@ function buildAssessmentCard(q, i){
       <div class="assessment-actions">
         ${q._contentType === "quiz" ? `<div class="po-quiz-downloads">
           <button type="button" class="po-quiz-download" data-po-download="questions" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Preview questions" title="${isLocked ? "Subscribe to unlock downloads" : "Preview questions"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Questions</button>
-          <button type="button" class="po-quiz-download" data-po-download="memo" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" aria-label="Preview memo" title="${isLocked ? "Subscribe to unlock downloads" : "Preview memo"}" ${isLocked ? "disabled" : ""}><img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg" alt="">Memo</button>
+          <button type="button" class="po-quiz-download" data-po-download="memo" data-po-quiz-id="${encodeURIComponent(q._id || "")}" data-po-code="${escapeHtml(code)}" data-po-memo-locked="${memoLocked ? "true" : "false"}" aria-label="${memoLocked && !isLocked ? "Complete and submit this quiz to unlock the memorandum." : "Preview memo"}" title="${isLocked ? "Subscribe to unlock downloads" : memoLocked ? "Complete and submit this quiz to unlock the memorandum." : "Preview memo"}" ${isLocked ? "disabled" : ""}><img src="${memoLocked && !isLocked ? "https://res.cloudinary.com/dopoxadlr/image/upload/v1783891654/padlock-outlined_ntfowd.svg" : "https://res.cloudinary.com/dopoxadlr/image/upload/v1797166316/download_te3kip.svg"}" alt="">Memo</button>
         </div>` : ""}
         ${
           isLocked
@@ -9323,6 +9331,8 @@ window.poShowSuccess = function(title, message) {
         .po-paper-stack .cover-footer { left:14mm!important; right:14mm!important; bottom:10mm!important; }
         .po-paper-sheet { background:white; padding:16mm 17mm 17mm; height:auto; }
         .po-paper-sheet .po-sheet-content { position:relative; z-index:1; display:flow-root; }
+        .po-paper-sheet > .po-document-site { display:block;position:absolute;top:7mm;right:17mm;z-index:2;font:400 10px/1.4 Inter,sans-serif;color:#000;white-space:nowrap; }
+        .po-paper-stack .assessment-cover .cover-footer { position:static!important; }
         .po-paper-stack .options { grid-template-columns:repeat(2,minmax(0,1fr)); margin-left:22pt; }
         .po-paper-stack .watermark.watermark-pair { inset:0!important; top:0!important; left:0!important; width:100%!important; height:100%!important; transform:none!important; font-size:39px!important; }
         .po-paper-sheet > .watermark { position:absolute!important; top:50%!important; left:50%!important; z-index:0!important; font-size:48px!important; }
@@ -9339,6 +9349,7 @@ window.poShowSuccess = function(title, message) {
     function nextSheet() {
       sheet = doc.createElement('section'); sheet.className = 'po-paper-sheet';
       if (watermark) sheet.append(watermark.cloneNode(true));
+      const site = doc.createElement('div'); site.className = 'po-document-site'; site.textContent = 'www.practiceonline.co.za'; sheet.append(site);
       inner = doc.createElement('div'); inner.className = 'po-sheet-content';
       sheet.append(inner); stack.append(sheet);
     }
@@ -9528,6 +9539,13 @@ window.poShowSuccess = function(title, message) {
         ctx.restore();
       }
       ctx.drawImage(image,0,0,width,height);
+      if (!sheet.cover) {
+        ctx.save();ctx.scale(width/PDF_W,height/PDF_H);
+        ctx.font='400 10px Inter, Arial, sans-serif';ctx.fillStyle='#000000';
+        ctx.textAlign='right';ctx.textBaseline='top';
+        ctx.fillText('www.practiceonline.co.za',PDF_W-PDF_SIDE,7*PDF_PX_PER_MM);
+        ctx.restore();
+      }
       const rgba=ctx.getImageData(0,0,width,height).data;
       const rgb=new Uint8Array(width*height*3);
       let ink=0;
@@ -9665,6 +9683,7 @@ window.poShowSuccess = function(title, message) {
       status.dataset.state = error ? 'error' : 'neutral';
       status.textContent = text;
     };
+    if (kind === 'memo' && button.dataset.poMemoLocked === 'true') { message('Complete and submit this quiz to unlock the memorandum.'); return; }
     if (!token) { message('Please sign in again to download.', true); return; }
     const buttons = [...card.querySelectorAll('button[data-po-download]')];
     if (buttons.some(b => b.disabled)) return;
@@ -9679,7 +9698,10 @@ window.poShowSuccess = function(title, message) {
       });
       if (response.status === 404 || response.status === 405 || response.status === 501) throw Error('This PDF is not available yet.');
       if (response.status === 401) throw Error('Please sign in again to download.');
-      if (response.status === 403) throw Error('You do not have access to this download.');
+      if (response.status === 403) {
+        const denied = await response.json().catch(() => ({}));
+        throw Error(denied.message || 'You do not have access to this download.');
+      }
       if (!response.ok) throw Error('Unable to open the preview. Please try again.');
       const data = await response.json();
       if (typeof data.html !== 'string' || !data.html.startsWith('<!doctype html>')) throw Error('This preview is not available yet.');
