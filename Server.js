@@ -18,6 +18,10 @@
 
 
 
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -124,6 +128,13 @@ function escapeRegexLiteral(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const categoryValues = ["learner", "teacher", "school", "organization"];
+function isNonLearnerCategory(user) {
+  return ["teacher", "school", "organization"].includes(user?.userCategory);
+}
+function canBrowseGrades(user) {
+  return isNonLearnerCategory(user) && user.onboardingCompleted === true && user.emailVerified === true && ["learner", "practice"].includes(user.accountType);
+}
 function isLearnerLikeAccount(user) {
   const role = String(user?.role || "").trim().toLowerCase();
   const accountType = String(user?.accountType || "").trim().toLowerCase();
@@ -136,6 +147,7 @@ function isLearnerLikeAccount(user) {
 }
 
 function hasCompleteLearnerOnboardingProfile(user) {
+  if (isNonLearnerCategory(user)) return user.onboardingCompleted === true && /^\+[1-9][0-9]{6,14}$/.test(String(user.cellphone || ""));
   if (!isLearnerLikeAccount(user)) return true;
 
   const validGrade =
@@ -147,7 +159,7 @@ function hasCompleteLearnerOnboardingProfile(user) {
     String(user?.curriculum || "").trim().toUpperCase()
   );
 
-  const validCellphone = /^\+27[6-8][0-9]{8}$/.test(
+  const validCellphone = /^\+[1-9][0-9]{6,14}$/.test(
     String(user?.cellphone || "").replace(/\s+/g, "")
   );
 
@@ -212,6 +224,7 @@ async function prepareExistingOAuthUser(user) {
     await user.save();
   }
 
+  queueCategoryWelcome(user);
   return user;
 }
 
@@ -242,7 +255,7 @@ passport.use(
 
         if (!user) {
           // Only a genuinely new email reaches this branch.
-          const learnerNumber = await generateUniqueLearnerNumber("learner");
+          const learnerNumber = undefined;
           const googleUsername = await generateUniqueGoogleUsername(
             email,
             profile.displayName || ""
@@ -441,6 +454,7 @@ async function sendNewRegistrationNotification(user, source = "Registration form
       `Username: ${user.username || ""}`,
       `Email: ${user.email || ""}`,
       `Account Type: ${user.accountType || ""}`,
+      `User Category: ${user.userCategory || "learner"}`,
       `Grade: ${gradeText}`,
       `Curriculum: ${user.curriculum || "Not provided"}`,
       `Learner / Practice Number: ${learnerNumber}`,
@@ -456,6 +470,7 @@ async function sendNewRegistrationNotification(user, source = "Registration form
         <p><strong>Username:</strong> ${escapeEmailHtml(user.username || "")}</p>
         <p><strong>Email:</strong> ${escapeEmailHtml(user.email || "")}</p>
         <p><strong>Account Type:</strong> ${escapeEmailHtml(user.accountType || "")}</p>
+        <p><strong>User Category:</strong> ${escapeEmailHtml(user.userCategory || "learner")}</p>
         <p><strong>Grade:</strong> ${escapeEmailHtml(gradeText)}</p>
         <p><strong>Curriculum:</strong> ${escapeEmailHtml(user.curriculum || "Not provided")}</p>
         <p><strong>Learner / Practice Number:</strong> ${escapeEmailHtml(learnerNumber)}</p>
@@ -503,6 +518,21 @@ async function sendEmail({ to, subject, html, text }) {
 
   return data;
 }
+
+async function sendCategoryWelcome(user) {
+  if (!user?.emailVerified || !user.onboardingCompleted) return;
+  if (!isNonLearnerCategory(user)) return;
+  const claimed = await User.findOneAndUpdate({_id:user._id, categoryWelcomeClaimedAt:null}, {$set:{categoryWelcomeClaimedAt:new Date()}}, {new:true});
+  if (!claimed) return;
+  const name = claimed.fullName || claimed.username || "there";
+  const intro = "Thank you for joining our platform. We are committed to making Mathematics easier to understand through regular practice, structured questions and detailed step-by-step solutions.";
+  const benefits = ["Explore Mathematics quizzes from Grade 8 to Grade 12.","Access Foundation and Advanced questions.","Explore exam-style assessments (Premium access may be required).","Discover our GRAFCA Method for solving mathematical problems.","Access educational resources that support teaching and learning."];
+  const closing = "We look forward to working with you to improve Mathematics education and help more learners reach their full potential.";
+  try {
+    await sendEmail({to:claimed.email,subject:"Welcome to Practice Online",text:[`Dear ${name},`,"Welcome to Practice [Online]!",intro,...benefits,closing,"Get started: https://www.practiceonline.co.za","Kind regards,","The Practice [Online] Team","Learn with understanding."].join("\n\n"),html:`<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;color:#111827"><p>Dear ${escapeEmailHtml(name)},</p><h2 style="color:#1b1648">Welcome to Practice [Online]!</h2><p>${intro}</p><p>With your account, you can:</p><ul>${benefits.map(b=>`<li>${b}</li>`).join("")}</ul><p>${closing}</p><p><a href="https://www.practiceonline.co.za">Get started</a></p><p>Kind regards,<br><strong>The Practice [Online] Team</strong><br>Learn with understanding.</p></div>`});
+  } catch(error) { await User.updateOne({_id:claimed._id,categoryWelcomeClaimedAt:claimed.categoryWelcomeClaimedAt},{$set:{categoryWelcomeClaimedAt:null}}); throw error; }
+}
+function queueCategoryWelcome(user) { sendCategoryWelcome(user).catch(error=>console.error("Category welcome failed:",error.message)); }
 
 async function sendBulkEmail({ recipients, subject, html, text }) {
   if (!BREVO_API_KEY) throw new Error("Missing BREVO_API_KEY on server");
@@ -1525,25 +1555,10 @@ function toPublicProfile(user) {
     grade: user.grade ?? "",
     curriculum: user.curriculum || "",
     accountType: user.accountType || "",
+    userCategory: user.userCategory || "learner",
+    country: user.country || "ZA",
     role: user.role || "",
-    onboardingCompleted:
-      user.onboardingCompleted === true &&
-      (
-        !["learner", "practice"].includes(
-          String(user.accountType || "").toLowerCase()
-        ) ||
-        (
-          Number.isInteger(Number(user.grade)) &&
-          Number(user.grade) >= 8 &&
-          Number(user.grade) <= 12 &&
-          ["CAPS", "IEB"].includes(
-            String(user.curriculum || "").trim().toUpperCase()
-          ) &&
-          /^\+27[6-8][0-9]{8}$/.test(
-            String(user.cellphone || "").replace(/\s+/g, "")
-          )
-        )
-      ),
+    onboardingCompleted: user.onboardingCompleted === true && hasCompleteLearnerOnboardingProfile(user),
     learnerNumber: user.learnerNumber || user.studentNumber || "",
     studentNumber: user.studentNumber || "",
     profileHeadline: user.profileHeadline || "",
@@ -3186,7 +3201,7 @@ async function findOrCreateMicrosoftUser(profile) {
   }
 
   // Only a genuinely new email reaches this branch.
-  const learnerNumber = await generateUniqueLearnerNumber("learner");
+  const learnerNumber = undefined;
   const displayName =
     cleanSpaces(profile?.displayName || "") ||
     email.split("@")[0];
@@ -3358,7 +3373,7 @@ app.get("/api/auth/microsoft/callback", async (req, res) => {
 app.get("/api/auth/me", authRequired, async (req, res) => {
   try {
     const user = await User.findById(req.user.userId).select(
-      "firstName surname fullName username email role grade curriculum accountType onboardingCompleted studentNumber learnerNumber profileHeadline profilePhoto province district gender cellphone guardianCellphone schoolName currentMarkRange howDidYouHearAboutUs howDidYouHearAboutUsOther guestReasons otherReason guestMessage emailVerified phoneVerified subscriptionStatus paidUntil lastPaymentId premium premiumExpiresAt trialActive trialStartDate trialEndDate trialExpiredAt accessStatus trialDaysLeft"
+      "firstName surname fullName username email role grade curriculum accountType userCategory country onboardingCompleted studentNumber learnerNumber profileHeadline profilePhoto province district gender cellphone guardianCellphone schoolName currentMarkRange howDidYouHearAboutUs howDidYouHearAboutUsOther guestReasons otherReason guestMessage emailVerified phoneVerified subscriptionStatus paidUntil lastPaymentId premium premiumExpiresAt trialActive trialStartDate trialEndDate trialExpiredAt accessStatus trialDaysLeft"
     );
     if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -3387,24 +3402,9 @@ app.get("/api/auth/me", authRequired, async (req, res) => {
       grade: user.grade,
       curriculum: user.curriculum || "",
       accountType: user.accountType,
-      onboardingCompleted:
-        user.onboardingCompleted === true &&
-        (
-          !["learner", "practice"].includes(
-            String(user.accountType || "").toLowerCase()
-          ) ||
-          (
-            Number.isInteger(Number(user.grade)) &&
-            Number(user.grade) >= 8 &&
-            Number(user.grade) <= 12 &&
-            ["CAPS", "IEB"].includes(
-              String(user.curriculum || "").trim().toUpperCase()
-            ) &&
-            /^\+27[6-8][0-9]{8}$/.test(
-              String(user.cellphone || "").replace(/\s+/g, "")
-            )
-          )
-        ),
+      userCategory: user.userCategory || "learner",
+      country: user.country || "ZA",
+      onboardingCompleted: user.onboardingCompleted === true && hasCompleteLearnerOnboardingProfile(user),
       learnerNumber: user.learnerNumber || user.studentNumber || "",
       studentNumber: user.studentNumber,
       profileHeadline: user.profileHeadline || "",
@@ -3448,6 +3448,8 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       curriculum,
       password,
       accountType,
+      userCategory,
+      country,
       province,
       district,
       cellphone,
@@ -3466,6 +3468,12 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       .trim()
       .toLowerCase();
 
+    const category = String(userCategory ?? "learner").trim().toLowerCase();
+    const countryCode = String(country || "ZA").trim().toUpperCase();
+    if (!categoryValues.includes(category) || !/^[A-Z]{2}$/.test(countryCode)) return res.status(400).json({message:"Select a valid user category and country."});
+    const nonLearner = category !== "learner";
+    const org = ["school", "organization"].includes(category);
+    if (nonLearner && cleanAccountType !== "learner") return res.status(400).json({message:"Invalid account type for this category."});
     const cleanUsername = cleanSpaces(username || "");
     const cleanEmail = String(email || "")
       .trim()
@@ -3505,7 +3513,7 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       });
     }
 
-    if (!cleanFirstName || !cleanSurname) {
+    if (org ? !cleanFullName : (!cleanFirstName || !cleanSurname)) {
       return res.status(400).json({
         message: "First name and surname are required.",
       });
@@ -3527,18 +3535,18 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       });
     }
 
-    if (!/^\+27[6-8][0-9]{8}$/.test(cleanCellphone)) {
+    if (!/^\+[1-9][0-9]{6,14}$/.test(cleanCellphone)) {
       return res.status(400).json({
         message:
-          "Please enter a valid South African cellphone number. Example: +27821234567",
+          "Please enter a valid international contact number.",
       });
     }
 
     let gradeNum = null;
 
     if (
-      cleanAccountType === "learner" ||
-      cleanAccountType === "practice"
+      !nonLearner && (cleanAccountType === "learner" ||
+      cleanAccountType === "practice")
     ) {
       if (grade === undefined || grade === null || grade === "") {
         return res.status(400).json({
@@ -3566,13 +3574,13 @@ app.post("/api/register", registerLimiter, async (req, res) => {
     }
 
     if (
-      cleanAccountType === "learner" &&
+      !nonLearner && cleanAccountType === "learner" &&
       cleanGuardianCellphone &&
-      !/^\+27[6-8][0-9]{8}$/.test(cleanGuardianCellphone)
+      !/^\+[1-9][0-9]{6,14}$/.test(cleanGuardianCellphone)
     ) {
       return res.status(400).json({
         message:
-          "Please enter a valid guardian cellphone number. Example: +27821234567",
+          "Please enter a valid international guardian contact number.",
       });
     }
 
@@ -3676,7 +3684,7 @@ app.post("/api/register", registerLimiter, async (req, res) => {
     const passwordHash = await bcrypt.hash(password, 10);
 
     const learnerNumber =
-      cleanAccountType === "learner" || cleanAccountType === "practice"
+      !nonLearner && (cleanAccountType === "learner" || cleanAccountType === "practice")
         ? await generateUniqueLearnerNumber(cleanAccountType)
         : undefined;
 
@@ -3700,17 +3708,19 @@ app.post("/api/register", registerLimiter, async (req, res) => {
 
       // Save exactly the account type selected on register.html.
       accountType: cleanAccountType,
+      userCategory: category,
+      country: countryCode,
       onboardingCompleted: true,
 
       learnerNumber,
       studentNumber: null,
       grade: gradeNum,
       curriculum:
-        cleanAccountType === "learner" || cleanAccountType === "practice"
+        !nonLearner && (cleanAccountType === "learner" || cleanAccountType === "practice")
           ? cleanCurriculum
           : "",
       enrollmentStatus:
-        cleanAccountType === "learner"
+        !nonLearner && cleanAccountType === "learner"
           ? "pending"
           : "not_required",
 
@@ -3826,7 +3836,10 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       let accountMessageHtml = "";
       let accountMessageText = "";
 
-      if (user.accountType === "learner") {
+      if (nonLearner) {
+        accountMessageHtml = "<p>Your account has been created successfully. Verify your email to get started.</p>";
+        accountMessageText = "Your account has been created successfully. Verify your email to get started.";
+      } else if (user.accountType === "learner") {
         accountMessageHtml = `
           <p>Your learner number is: <strong>${user.learnerNumber}</strong></p>
           <p>Your Learner Account has been created successfully.</p>
@@ -3897,7 +3910,7 @@ This verification link expires in 24 hours.
 Practice Online Team`,
         html: `
           <div style="font-family:Arial,sans-serif;line-height:1.7;">
-            <p>Hi ${displayName},</p>
+            <p>Hi ${escapeEmailHtml(displayName)},</p>
             <p>Welcome to <strong>Practice Online</strong>.</p>
             ${verifyButtonHtml}
             ${accountMessageHtml}
@@ -3998,6 +4011,7 @@ app.post("/api/verify-email", async (req, res) => {
     user.verifyTokenExpiresAt = null;
     await user.save();
 
+    queueCategoryWelcome(user);
     return res.json({ message: "Email verified successfully. You can login now." });
   } catch (err) {
     console.error("Verify email error:", err.message);
@@ -4098,6 +4112,7 @@ app.post("/api/login", loginLimiter, async (req, res) => {
       effectivePaidUntil = user.premiumExpiresAt;
     }
 
+    queueCategoryWelcome(user);
     return res.json({
       message: "Login successful",
       token,
@@ -4107,6 +4122,9 @@ app.post("/api/login", loginLimiter, async (req, res) => {
         email: user.email,
         role: user.role,
         accountType: user.accountType,
+        userCategory: user.userCategory || "learner",
+        country: user.country || "ZA",
+        learnerNumber: user.learnerNumber || "",
         studentNumber: user.studentNumber,
         grade: user.grade,
         profileHeadline: user.profileHeadline || "",
@@ -4157,6 +4175,8 @@ app.get("/api/profile/me", authRequired, async (req, res) => {
         "grade",
         "curriculum",
         "accountType",
+        "userCategory",
+        "country",
         "role",
         "onboardingCompleted",
         "learnerNumber",
@@ -4203,6 +4223,8 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
       grade,
       curriculum,
       accountType,
+      userCategory,
+      country,
       profileHeadline,
       province,
       district,
@@ -4239,6 +4261,18 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
       return res.status(400).json({ message: "Email changes require separate verification. Contact support." });
     }
     const originalCellphone = user.cellphone;
+    if (userCategory !== undefined) {
+      const category = String(userCategory).trim().toLowerCase();
+      if (!categoryValues.includes(category)) return res.status(400).json({message:"Invalid user category."});
+      if (wasOnboardingCompleted && category !== (user.userCategory || "learner")) return res.status(400).json({message:"Contact support to change your user category."});
+      user.userCategory = category;
+    }
+    if (country !== undefined) {
+      const code = String(country).trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(code)) return res.status(400).json({message:"Select a valid country."});
+      user.country = code;
+    }
+    const nonLearner = isNonLearnerCategory(user);
 
     /*
      * Role is never changed by learner onboarding.
@@ -4349,11 +4383,11 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
 
       if (
         cleanCellphone &&
-        !/^\+27[6-8][0-9]{8}$/.test(cleanCellphone)
+        !/^\+[1-9][0-9]{6,14}$/.test(cleanCellphone)
       ) {
         return res.status(400).json({
           message:
-            "Please enter a valid South African cellphone number, e.g. +27821234567.",
+            "Please enter a valid international contact number.",
         });
       }
 
@@ -4367,11 +4401,11 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
 
       if (
         cleanGuardian &&
-        !/^\+27[6-8][0-9]{8}$/.test(cleanGuardian)
+        !/^\+[1-9][0-9]{6,14}$/.test(cleanGuardian)
       ) {
         return res.status(400).json({
           message:
-            "Please enter a valid guardian cellphone number, e.g. +27821234567.",
+            "Please enter a valid international guardian contact number.",
         });
       }
 
@@ -4455,8 +4489,8 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
     }
 
     const learnerLike =
-      user.accountType === "learner" ||
-      user.accountType === "practice";
+      !nonLearner && (user.accountType === "learner" ||
+      user.accountType === "practice");
 
     if (learnerLike) {
       if ((grade ?? user.grade) === null || (grade ?? user.grade) === undefined || (grade ?? user.grade) === "") {
@@ -4558,6 +4592,14 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
      * Reaching this point means all account-type-specific onboarding
      * validation has passed. Mark the guided setup as completed only now.
      */
+    if (nonLearner) {
+      if (["school","organization"].includes(user.userCategory) ? !String(user.fullName || "").trim() : (!user.firstName || !user.surname)) return res.status(400).json({message:"Please enter your name."});
+      if (!String(user.cellphone || "").trim() || !String(user.howDidYouHearAboutUs || "").trim()) return res.status(400).json({message:"Contact number and referral source are required."});
+      user.grade = null; user.curriculum = ""; user.gender = ""; user.guardianCellphone = ""; user.schoolName = ""; user.currentMarkRange = ""; user.enrollmentStatus = "not_required";
+      if (!wasOnboardingCompleted) { user.learnerNumber = undefined; user.studentNumber = null; }
+    } else if (learnerLike && !user.learnerNumber) {
+      user.learnerNumber = await generateUniqueLearnerNumber(user.accountType);
+    }
     user.onboardingCompleted = true;
 
     if (user.cellphone !== originalCellphone) {
@@ -4567,6 +4609,10 @@ app.patch("/api/profile/me", authRequired, async (req, res) => {
       user.phoneOtpExpiresAt = null;
     }
     await user.save();
+    queueCategoryWelcome(user);
+    if (!wasOnboardingCompleted && !nonLearner && user.accountType === "learner" && user.emailVerified) {
+      sendEmail({to:user.email,subject:"Welcome to Practice Online",text:`Hi ${user.fullName || user.username},\nWelcome to Practice Online. Your Learner Number is ${user.learnerNumber}.\nPractice Online Team`}).catch(error=>console.error("OAuth learner welcome failed:",error.message));
+    }
 
     if (user.accountType === "learner" && user.schoolName) {
       try {
@@ -5187,7 +5233,7 @@ const PO_ENTITLEMENT_FIELDS = " subscriptionStatus paidUntil premium premiumExpi
 app.get("/api/quizzes", authRequired, async (req, res) => {
   try {
     const u = await User.findById(req.user.userId).select(
-      "role grade accountType" + PO_ENTITLEMENT_FIELDS
+      "role grade accountType userCategory onboardingCompleted emailVerified" + PO_ENTITLEMENT_FIELDS
     );
 
     if (!u) {
@@ -5208,7 +5254,8 @@ app.get("/api/quizzes", authRequired, async (req, res) => {
     } else {
       const learnerGrade = Number(u.grade);
 
-      if (!Number.isInteger(learnerGrade)) {
+      const browseGrades = canBrowseGrades(u);
+      if (!browseGrades && (!Number.isInteger(learnerGrade) || learnerGrade < 8 || learnerGrade > 12)) {
         console.warn("GET /api/quizzes: learner has no valid grade", {
           userId: String(u._id),
           role: u.role,
@@ -5230,7 +5277,7 @@ app.get("/api/quizzes", authRequired, async (req, res) => {
        * - Respect scheduled and availability dates when those fields exist.
        */
       filter.$and = [
-        {
+        browseGrades ? {grade: {$gte:8,$lte:12}, contentType: {$in:["quiz","Quiz","quizzes","Quizzes",null]}, isFrozen:{$ne:true}} : {
           $or: [
             { grade: learnerGrade },
             { isForAllLearners: true },
@@ -5318,7 +5365,7 @@ app.get("/api/quizzes/:id", authRequired, async (req, res) => {
     const quiz = await Quiz.findById(req.params.id);
     if (!quiz) return res.status(404).json({ message: "Not found" });
 
-    const u = await User.findById(req.user.userId).select("role grade" + PO_ENTITLEMENT_FIELDS);
+    const u = await User.findById(req.user.userId).select("role grade accountType userCategory onboardingCompleted emailVerified" + PO_ENTITLEMENT_FIELDS);
     if (!u) return res.status(401).json({ message: "User not found" });
 
     if (canManageQuizzes(u.role) || isPrivilegedRole(u.role)) {
@@ -5334,7 +5381,7 @@ app.get("/api/quizzes/:id", authRequired, async (req, res) => {
       String(quiz.audience || "").toLowerCase() === "all" ||
       normalizedContentType === "weeklyChallenge";
 
-    if (!availableToAllLearners && Number(quiz.grade) !== Number(u.grade)) {
+    if (!(canBrowseGrades(u) && normalizedContentType === "quiz" && Number(quiz.grade)>=8 && Number(quiz.grade)<=12 && !quiz.isFrozen) && !availableToAllLearners && Number(quiz.grade) !== Number(u.grade)) {
       return res.status(403).json({ message: "Not allowed" });
     }
 
@@ -7678,7 +7725,7 @@ app.post("/api/results", authRequired, async (req, res) => {
 
     const userId = req.user.userId;
 
-    const me = await User.findById(userId).select("role grade" + PO_ENTITLEMENT_FIELDS);
+    const me = await User.findById(userId).select("role grade accountType userCategory onboardingCompleted emailVerified" + PO_ENTITLEMENT_FIELDS);
     if (!me) return res.status(401).json({ message: "User not found" });
 
     const isAdminAttemptUser = isPrivilegedRole(me.role);
@@ -7699,7 +7746,7 @@ app.post("/api/results", authRequired, async (req, res) => {
 
     if (!canManageQuizzes(me.role)) {
       const all = quiz.isForAllLearners === true || String(quiz.audience || "").toLowerCase() === "all" || normalizeAssessmentContentType(quiz.contentType) === "weeklyChallenge";
-      if (!all && Number(quiz.grade) !== Number(me.grade)) return res.status(403).json({ message: "Not allowed" });
+      if (!(canBrowseGrades(me) && normalizeAssessmentContentType(quiz.contentType) === "quiz" && Number(quiz.grade)>=8 && Number(quiz.grade)<=12 && !quiz.isFrozen) && !all && Number(quiz.grade) !== Number(me.grade)) return res.status(403).json({ message: "Not allowed" });
       if (poRequiresPremium(quiz) && !poHasPaidAccess(me)) return res.status(403).json({ message: "Upgrade to Premium to access this assessment." });
     }
     if (isUnavailableBySchedule(quiz)) {
