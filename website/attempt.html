@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -10111,68 +10115,26 @@ const postSubmitOverlay = document.getElementById("postSubmitOverlay");
   }
 
   function alignCompactInlineMath(root=document){
-    const scope = root?.querySelectorAll ? root : document;
-
-    const maths = scope.querySelectorAll(
-      '.examPaper .qText mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .questionContinuation mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .optText mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .hintText mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .solutionBody mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .noteBox mjx-container[jax="SVG"]:not([display="true"]),' +
-      '.examPaper .qSectionText .assessmentVisualFrame mjx-container[jax="SVG"]:not([display="true"])'
-    );
-
-    maths.forEach(math => {
-      /* Fractions, roots, matrices and stacked notation need MathJax's own
-         vertical metrics. Only compact inline expressions are auto-aligned. */
-      if (math.querySelector(
-        'mjx-mfrac,mjx-msqrt,mjx-mroot,mjx-mtable,mjx-mover,mjx-munder,mjx-munderover,' +
-        '[data-mml-node="mfrac"],[data-mml-node="msqrt"],[data-mml-node="mroot"],' +
-        '[data-mml-node="mtable"],[data-mml-node="mover"],[data-mml-node="munder"],' +
-        '[data-mml-node="munderover"]'
-      )) {
+      const scope = root?.querySelectorAll ? root : document;
+      // Keep MathJax's own glyph baseline. Centre-of-bounding-box offsets
+      // are incorrect for superscripts, subscripts and stacked fractions.
+      scope.querySelectorAll('.examPaper mjx-container[jax="SVG"]:not([display="true"])').forEach(math => {
         math.classList.remove('inlineMathAutoBaseline');
         math.style.removeProperty('--inline-math-baseline-shift');
-        return;
-      }
-
-      const parent = math.parentElement;
-      if (!parent || !math.getClientRects().length) return;
-
-      const fontSize = parseFloat(getComputedStyle(parent).fontSize) || 16;
-      const initialRect = math.getBoundingClientRect();
-      if (!initialRect.height || initialRect.height > fontSize * 1.75) return;
-
-      math.classList.add('inlineMathAutoBaseline');
-      math.style.setProperty('--inline-math-baseline-shift', '0px');
-
-      const probe = document.createElement('span');
-      probe.className = 'inlineMathBaselineProbe';
-      probe.textContent = 'Ag';
-      math.before(probe);
-
-      const textRect = probe.getBoundingClientRect();
-      const mathRect = math.getBoundingClientRect();
-      probe.remove();
-
-      if (!textRect.height || !mathRect.height) return;
-      const textMiddle = textRect.top + (textRect.height / 2);
-      const mathMiddle = mathRect.top + (mathRect.height / 2);
-      /* Compact note mathematics is baseline-native text. Any expression that
-         legitimately remains MathJax uses one uniform note correction; there
-         are no topic-, symbol- or question-specific exceptions. */
-      const isInformationNote = Boolean(math.closest(
-        '.noteBox, .qSectionText .assessmentVisualFrame'
-      ));
-      const opticalNoteShift = isInformationNote ? 1 : 0;
-      const measuredShift = Math.max(
-        -4,
-        Math.min(4, (textMiddle - mathMiddle) + opticalNoteShift)
-      );
-      math.style.setProperty('--inline-math-baseline-shift', `${measuredShift.toFixed(2)}px`);
-    });
-  }
+        const svg = math.querySelector(':scope > svg');
+        if (!svg) return;
+        const depth = svg.style.verticalAlign;
+        if (depth) math.style.setProperty('--po-math-svg-depth', depth);
+        // Inline important declarations also supersede legacy fraction-specific
+        // rules that otherwise win via selector specificity.
+        for (const [property, value] of Object.entries({
+          position: 'static', top: 'auto', transform: 'none',
+          'vertical-align': 'baseline', 'font-size': '1em',
+          'line-height': 'normal', margin: '0'
+        })) math.style.setProperty(property, value, 'important');
+        svg.style.setProperty('vertical-align', depth || 'baseline', 'important');
+      });
+    }
 
   function typesetMathSoon(root=document){
     requestAnimationFrame(() => typesetMath(root));
@@ -17051,8 +17013,48 @@ function hasInlineLatexMathOnly(text){
     return changed ? value : raw;
   }
 
+    function poPreviewWrapMixedProse(raw){
+      return String(raw || "").replace(/\\\(([^\n]+?)\\\)/g, (whole, body) => {
+        const source = body.replace(/^\s*\\(?:displaystyle|textstyle)\b\s*/, "");
+        if (/\\(?:begin|end|color|bbox|enclose|left|right)\b/.test(source)) return whole;
+        const parts = [];
+        let depth = 0, last = 0;
+        for (let i = 0; i < source.length; i++) {
+          const c = source[i];
+          if (c === "\\") {
+            const match = depth === 0 && source.slice(i).match(/^\\text\s*\{([^{}\\]*)\}/);
+            if (match && /[A-Za-z]/.test(match[1]) &&
+                (/^\s|\s$/.test(match[1]) || /\s/.test(match[1].trim()))) {
+              if (source.slice(last, i).trim()) parts.push({ math: source.slice(last, i).trim() });
+              parts.push({ prose: match[1] });
+              i += match[0].length - 1;
+              last = i + 1;
+              continue;
+            }
+            // Skip a TeX control symbol such as \{ without changing brace depth.
+            if (i + 1 < source.length && !/[A-Za-z]/.test(source[i + 1])) i++;
+            continue;
+          }
+          if (c === "{") depth++;
+          else if (c === "}") depth--;
+        }
+        if (!parts.length) return whole;
+        if (source.slice(last).trim()) parts.push({ math: source.slice(last).trim() });
+        // Only unwrap actual sentence prose. A formula's trailing unit or a
+        // short label by itself is intentionally kept inside MathJax.
+        const prose = parts.filter(part => part.prose !== undefined);
+        const first = parts[0];
+        if (prose.length < 2 && !(first.prose &&
+             /^(?:Given|The|If|Let|Find|Calculate|Determine|Simplify|Which|What|Consider|Express|Show|Use)\b/i.test(first.prose.trim()))) return whole;
+        if (!parts.some(part => part.math)) return whole;
+        return parts.map(part => part.math !== undefined
+          ? "\\(\\displaystyle " + part.math + "\\)"
+          : part.prose).join("");
+      });
+    }
+
   function sharedRenderMixedMath(text){
-    const raw = String(text || "").trim();
+    const raw = poPreviewWrapMixedProse(String(text || "").trim());
     if (!raw) return "";
 
     /* Counting phrases in probability notes are ordinary language, not
@@ -17121,6 +17123,7 @@ function hasInlineLatexMathOnly(text){
   function sharedNativeNoteMathToken(body){
     let value = String(body || "").trim();
     if (!value) return "";
+    value = value.replace(/^\\(?:displaystyle|textstyle)\b\s*/, "");
 
     /* Fractions, roots, matrices and other stacked notation remain MathJax. */
     if (/\\(?:d?frac|tfrac|sqrt|begin|end|matrix|sum|prod|int|lim|overline|vec|bar|cases)\b/i.test(value)) {
@@ -23078,6 +23081,46 @@ html body.assessment-loading .inlineQuizLoading .inlineLoaderDots {position:fixe
 .sidebar.po-disclosure-sidebar #portalSignOutBtn{margin-top:2px!important;border-top:0!important;}
 .sidebar .nav-bottom .po-account-position,.po-attempt-sidebar .po-aside-footer .po-account-position{margin-top:0;}
 .sidebar .nav-bottom #signOut,.po-attempt-sidebar .po-aside-footer #poAsideSignOut{margin-top:2px!important;}
+</style>
+
+<style id="poAttemptMathBaselineAlignment2026">
+/* Shared with the admin preview. Let MathJax retain the actual glyph baseline,
+   rather than shifting expressions by the centre of their bounding box. */
+html body .examPaper :is(.qText,.questionContinuation,.qSectionText,.optText,.hintText,.solutionBody,.noteBox)
+mjx-container[jax="SVG"]:not([display="true"]){
+  display:inline-block!important;
+  position:static!important;
+  top:auto!important;
+  transform:none!important;
+  vertical-align:baseline!important;
+  font-size:1em!important;
+  line-height:normal!important;
+  margin:0!important;
+  padding:0!important;
+}
+html body .examPaper :is(.qText,.questionContinuation,.qSectionText,.optText,.hintText,.solutionBody,.noteBox)
+mjx-container[jax="SVG"]:not([display="true"]) > svg{
+  vertical-align:var(--po-math-svg-depth,baseline)!important;
+  overflow:visible!important;
+}
+html body .examPaper .q[data-scorable="1"] .qHead{
+  align-items:baseline!important;
+}
+html body .examPaper .q[data-scorable="1"] .qHead .marksMeta{
+  align-self:baseline!important;
+}
+html body .examPaper .q[data-scorable="1"] .qHead .qNo.subQuestionNo{
+  align-self:baseline!important;
+}
+html body .examPaper .q[data-scorable="1"] .qHead .qText{
+  align-self:baseline!important;
+  min-width:0!important;
+  white-space:normal!important;
+  overflow-wrap:break-word!important;
+  word-break:normal!important;
+}
+/* Existing full-width question grid, choice/answer controls, numbering,
+   navigation and solution visibility remain untouched. */
 </style>
 </body>
 <style id="po-consistent-banner-spacing">
