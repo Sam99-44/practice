@@ -6,6 +6,10 @@
 
 
 
+
+
+
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -9561,6 +9565,28 @@ html body.assessment-loading .inlineLoaderDots{
 <style id="po-sidebar-pricing-order">
 .po-attempt-menu > .po-aside-group[data-group="pricing"]{margin-top:20px!important;}
 </style>
+  <!-- Use the shared learner-navigation stylesheet without replacing the attempt engine or mobile toggle. -->
+  <link id="po-shared-learner-navigation" rel="stylesheet" href="learner-navigation.css?v=pricing-reference-1">
+  <style id="po-attempt-shared-navigation-adapter">
+    /* Attempt has a fixed sidebar and independent quiz layout. Keep those mechanics. */
+    html body #poAttemptSidebar.po-standard-nav{padding:0!important;box-sizing:border-box!important;}
+    html body #poAttemptSidebar #poAttemptMenu{box-sizing:border-box!important;padding:10px 12px!important;}
+    html body #poAttemptSidebar .po-aside-heading{padding:0!important;}
+    html body #poAttemptSidebar .po-aside-heading>a.nav-heading{padding:8px 10px!important;}
+    html body #poAttemptSidebar .po-aside-current .po-aside-label::after{display:none!important;content:none!important;}
+    html body #poAttemptSidebar .po-aside-toggle{transform:none!important;}
+    html body #poAttemptSidebar .po-aside-toggle::before,
+    html body #poAttemptSidebar .po-aside-toggle::after{display:none!important;content:none!important;}
+    html body #poAttemptSidebar .po-aside-toggle .po-next-arrow{transform:none!important;}
+    html body #poAttemptSidebar .po-aside-toggle[aria-expanded="true"] .po-next-arrow{transform:rotate(90deg)!important;}
+    html body #poAttemptSidebar .po-aside-heading .po-next-direct{margin-left:auto!important;}
+    html body #poAttemptSidebar .po-aside-children>a.po-subnav{height:auto!important;}
+    html body #poAttemptSidebar .po-aside-children>a.po-subnav[aria-current="true"]{background:transparent!important;font-weight:600!important;}
+    @media(max-width:760px){
+      html body #poAttemptSidebar:not(.mobile-open) #poAttemptMenu{display:none!important;}
+      html body #poAttemptSidebar.mobile-open #poAttemptMenu{display:flex!important;}
+    }
+  </style>
 </head>
 
 <body class="assessment-loading">
@@ -9642,42 +9668,42 @@ html body.assessment-loading .inlineLoaderDots{
 
 
 <!-- Practice Online learner sidebar — navigation only; quiz engine unchanged -->
-<aside class="po-attempt-sidebar" id="poAttemptSidebar" aria-label="Learner navigation">
+<aside class="po-attempt-sidebar sidebar po-standard-nav" id="poAttemptSidebar" aria-label="Learner navigation">
   <button type="button" class="po-attempt-mobile-toggle" id="poAttemptMobileToggle" aria-expanded="false" aria-controls="poAttemptMenu">Navigation <span aria-hidden="true">⌄</span></button>
   <nav id="poAttemptMenu" class="po-attempt-menu">
-    <section class="po-aside-group" data-group="home"><div class="po-aside-heading"><a href="learning-content.html#home"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071308/home-4_asvl2u.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Home</span><svg class="po-attempt-direct" viewBox="0 0 20 18" aria-hidden="true"><path fill="#183b52" d="M4 2h2v15H4z"/><path fill="#f4a680" d="M6 2l13 7.5L6 17z"/></svg></a></div></section>
+    <section class="po-aside-group po-nav-section" data-group="home"><div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#home"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071308/home-4_asvl2u.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Home</span><img class="po-next-direct" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></a></div></section>
     
-    <section class="po-aside-group expanded" data-group="quizzes">
-      <div class="po-aside-heading po-aside-current"><a href="learning-content.html#quizzes"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="14" height="17" rx="1.5"/><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg><span class="po-aside-label">Quizzes</span></a><button type="button" class="po-aside-toggle" aria-label="Collapse Quizzes" aria-expanded="true" aria-controls="po-aside-quizzes">⌄</button></div>
-      <div id="po-aside-quizzes" class="po-aside-children">
-        <a href="learning-content.html?practice=all#quizzes" data-practice="all">All Practice</a>
-        <a href="learning-content.html?practice=foundation#quizzes" data-practice="foundation">Foundation</a>
-        <a href="learning-content.html?practice=advanced#quizzes" data-practice="advanced">Advanced</a>
-        <a href="learning-content.html?practice=exam_style#quizzes" data-practice="exam_style">Exam-Style Practice</a>
+    <section class="po-aside-group po-nav-section expanded" data-group="quizzes">
+      <div class="po-aside-heading po-aside-current po-nav-row selected"><a class="nav-heading" href="learning-content.html#quizzes"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6" y="3" width="14" height="17" rx="1.5"/><path d="M3 7v14a1 1 0 0 0 1 1h12M10 8a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2"/><circle cx="12.5" cy="15" r="1.15" fill="currentColor" stroke="none"/></svg><span class="po-aside-label">Quizzes</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Collapse Quizzes" aria-expanded="true" aria-controls="po-aside-quizzes"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-quizzes" class="po-aside-children po-nav-children">
+        <a class="po-subnav" href="learning-content.html?practice=all#quizzes" data-practice="all">All Practice</a>
+        <a class="po-subnav" href="learning-content.html?practice=foundation#quizzes" data-practice="foundation">Foundation</a>
+        <a class="po-subnav" href="learning-content.html?practice=advanced#quizzes" data-practice="advanced">Advanced</a>
+        <a class="po-subnav" href="learning-content.html?practice=exam_style#quizzes" data-practice="exam_style">Exam-Style Practice</a>
       </div>
     </section>
-    <section class="po-aside-group" data-group="grade-challenge">
-      <div class="po-aside-heading"><a href="learning-content.html#grade-challenge"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797079361/challenge_nqhvqc.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Grade Challenge</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Grade Challenge" aria-expanded="false" aria-controls="po-aside-challenge">⌄</button></div>
-      <div id="po-aside-challenge" class="po-aside-children" hidden><a href="learning-content.html#grade-challenge">Available Challenges</a></div>
+    <section class="po-aside-group po-nav-section" data-group="grade-challenge">
+      <div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#grade-challenge"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797079361/challenge_nqhvqc.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Grade Challenge</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Grade Challenge" aria-expanded="false" aria-controls="po-aside-challenge"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-challenge" class="po-aside-children po-nav-children" hidden><a class="po-subnav" href="learning-content.html#grade-challenge">Available Challenges</a></div>
     </section>
-    <section class="po-aside-group" data-group="results">
-      <div class="po-aside-heading"><a href="learning-content.html#results"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h9M7 12h6M7 16h8"/></svg><span class="po-aside-label">Results</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Results" aria-expanded="false" aria-controls="po-aside-results">⌄</button></div>
-      <div id="po-aside-results" class="po-aside-children" hidden><a href="learning-content.html#results">All Results</a></div>
+    <section class="po-aside-group po-nav-section" data-group="results">
+      <div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#results"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 8h9M7 12h6M7 16h8"/></svg><span class="po-aside-label">Results</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Results" aria-expanded="false" aria-controls="po-aside-results"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-results" class="po-aside-children po-nav-children" hidden><a class="po-subnav" href="learning-content.html#results">All Results</a></div>
     </section>
-    <section class="po-aside-group" data-group="announcements">
-      <div class="po-aside-heading"><a href="learning-content.html#announcements"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071146/announcement-megaphone_kdxlt7.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Announcement</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Announcement" aria-expanded="false" aria-controls="po-aside-announcements">⌄</button></div>
-      <div id="po-aside-announcements" class="po-aside-children" hidden><a href="learning-content.html#announcements">All Announcements</a></div>
+    <section class="po-aside-group po-nav-section" data-group="announcements">
+      <div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#announcements"><img class="po-sidebar-icon po-custom-icon" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071146/announcement-megaphone_kdxlt7.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Announcement</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Announcement" aria-expanded="false" aria-controls="po-aside-announcements"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-announcements" class="po-aside-children po-nav-children" hidden><a class="po-subnav" href="learning-content.html#announcements">All Announcements</a></div>
     </section>
-    <section class="po-aside-group" data-group="support">
-      <div class="po-aside-heading"><a href="learning-content.html#support"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.5-2 3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg><span class="po-aside-label">Support</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Support" aria-expanded="false" aria-controls="po-aside-support">⌄</button></div>
-      <div id="po-aside-support" class="po-aside-children" hidden><a href="learning-content.html#support">Contact Support</a></div>
+    <section class="po-aside-group po-nav-section" data-group="support">
+      <div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#support"><svg class="po-sidebar-icon po-light-outline" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.5-2 3"/><circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/></svg><span class="po-aside-label">Support</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Support" aria-expanded="false" aria-controls="po-aside-support"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-support" class="po-aside-children po-nav-children" hidden><a class="po-subnav" href="learning-content.html#support">Contact Support</a></div>
     </section>
-<section class="po-aside-group" data-group="pricing"><div class="po-aside-heading"><a href="pricing.html"><img class="po-sidebar-icon po-custom-icon po-tag-left" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Pricing</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Pricing" aria-expanded="false" aria-controls="po-aside-pricing">⌄</button></div><div id="po-aside-pricing" class="po-aside-children" hidden><a class="po-attempt-cancel" href="cancel-subscription.html"><svg class="po-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h3M15 12l4 4m0-4-4 4"/></svg><span>Cancel subscription</span></a></div></section>
+<section class="po-aside-group po-nav-section" data-group="pricing"><div class="po-aside-heading po-nav-row"><a class="nav-heading" href="pricing.html"><img class="po-sidebar-icon po-custom-icon po-tag-left" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1797071402/tag_arpyof.svg" alt="" aria-hidden="true" width="19" height="19" decoding="async"><span class="po-aside-label">Pricing</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Pricing" aria-expanded="false" aria-controls="po-aside-pricing"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div><div id="po-aside-pricing" class="po-aside-children po-nav-children" hidden><a class="po-attempt-cancel po-subnav" href="cancel-subscription.html"><svg class="po-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h3M15 12l4 4m0-4-4 4"/></svg><span>Cancel subscription</span></a></div></section>
     
-    <div class="po-aside-footer"><section class="po-aside-group po-account-position" data-group="profile">
-      <div class="po-aside-heading"><a href="learning-content.html#profile"><img class="po-sidebar-icon po-account-avatar" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true" width="19" height="19"><span class="po-aside-label" data-po-account-label>My account</span></a><button type="button" class="po-aside-toggle" aria-label="Expand Profile" aria-expanded="false" aria-controls="po-aside-profile">⌄</button></div>
-      <div id="po-aside-profile" class="po-aside-children" hidden><a href="learning-content.html#profile">My Profile</a></div>
-    </section><button type="button" id="poAsideSignOut"><svg class="po-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg><span>Sign Out</span></button></div>
+    <div class="po-aside-footer nav-bottom"><section class="po-aside-group po-nav-section po-account-position" data-group="profile">
+      <div class="po-aside-heading po-nav-row"><a class="nav-heading" href="learning-content.html#profile"><img class="po-sidebar-icon po-account-avatar" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%231b1648%22%20stroke-width%3D%221.35%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.5%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%229%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M5.7%2018.9c.5-3.1%203-5.1%206.3-5.1s5.8%202%206.3%205.1%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true" width="19" height="19"><span class="po-aside-label" data-po-account-label>My account</span></a><button type="button" class="po-aside-toggle po-nav-disclosure" aria-label="Expand Profile" aria-expanded="false" aria-controls="po-aside-profile"><img class="po-next-arrow" src="https://res.cloudinary.com/dopoxadlr/image/upload/v1793801997/next_wiwir5.svg" alt="" aria-hidden="true"></button></div>
+      <div id="po-aside-profile" class="po-aside-children po-nav-children" hidden><a class="po-subnav" href="learning-content.html#profile">My Profile</a></div>
+    </section><button type="button" class="nav-heading" id="poAsideSignOut"><svg class="po-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg><span>Sign Out</span></button></div>
   </nav>
 </aside>
 
