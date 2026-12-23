@@ -9935,6 +9935,15 @@ html.po-attempt-workspace-open body .portal-shell>.content-area{padding:0!import
 html.po-attempt-workspace-open body .portal-shell>.content-area>:not(#poAttemptWorkspace){display:none!important;}
 html.po-attempt-workspace-open body #poAttemptWorkspace{display:block!important;width:100%!important;max-width:none!important;height:calc(100vh - var(--po-header-height,78px))!important;height:calc(100dvh - var(--po-header-height,78px))!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;}
 html body #poAttemptWorkspaceFrame{display:block!important;border:0!important;width:100%!important;height:100%!important;background:#fff!important;}
+html body #poAttemptWorkspace{position:relative!important;background:#fff!important;}
+html body #poAttemptWorkspaceLoading{position:absolute!important;inset:0!important;z-index:10!important;background:#fff!important;display:grid!important;place-items:center!important;}
+html body #poAttemptWorkspaceLoading[hidden]{display:none!important;}
+html body #poAttemptWorkspaceLoading .po-attempt-loading-content{display:flex;flex-direction:column;align-items:center;gap:12px;font:400 13px/1.5 Inter,Arial,sans-serif;}
+html body #poAttemptWorkspaceLoading .po-attempt-loading-ring{position:relative;width:36px;height:36px;flex:0 0 36px;}
+html body #poAttemptWorkspaceLoading .po-attempt-loading-ring span{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#1b1648;transform:rotate(calc(var(--loader-index)*15deg)) translateY(-16px);animation:portalAttemptCircularPulse 1.45s linear infinite;animation-delay:calc(var(--loader-index)*-0.06s);}
+html body #poAttemptWorkspaceLoading .po-attempt-loading-retry{border:0;background:#3563a6;color:#fff;border-radius:4px;font:500 12px Inter,Arial,sans-serif;padding:7px 12px;cursor:pointer;}
+html body #poAttemptWorkspaceLoading :is(.po-attempt-loading-retry,.po-attempt-loading-message)[hidden]{display:none!important;}
+@media(prefers-reduced-motion:reduce){html body #poAttemptWorkspaceLoading .po-attempt-loading-ring span{animation:none;}}
 @media(max-width:800px){html.po-attempt-workspace-open body #poAttemptWorkspace{min-height:400px!important;}}
 </style>
 <script id="po-attempt-workspace-script">
@@ -9946,10 +9955,47 @@ html body #poAttemptWorkspaceFrame{display:block!important;border:0!important;wi
   host.id='poAttemptWorkspace';
   host.hidden=true;
   host.setAttribute('aria-label','Quiz');
+  const loading=document.createElement('div');
+  loading.id='poAttemptWorkspaceLoading';
+  loading.hidden=true;
+  loading.setAttribute('role','status');
+  loading.setAttribute('aria-label','Loading quiz');
+  loading.innerHTML='<div class="po-attempt-loading-content"><div class="po-attempt-loading-ring" aria-hidden="true">'+Array.from({length:24},(_,i)=>'<span style="--loader-index:'+i+'"></span>').join('')+'</div><span class="po-attempt-loading-message" hidden>The quiz is taking longer than expected.</span><button type="button" class="po-attempt-loading-retry" hidden>Try again</button></div>';
+  host.append(loading);
   content.append(host);
+  let loadingTimer=null;
   let frame=null;
   let pendingRestore=history.state?.poAttemptWorkspace||null;
   let currentUrl=null;
+  const retry=loading.querySelector('.po-attempt-loading-retry');
+  const message=loading.querySelector('.po-attempt-loading-message');
+  const setLoading=busy=>{
+    clearTimeout(loadingTimer);
+    loadingTimer=null;
+    loading.hidden=!busy;
+    host.setAttribute('aria-busy',String(busy));
+    message.hidden=true;
+    retry.hidden=true;
+    if(frame){
+      frame.inert=busy;
+      if(busy)frame.setAttribute('aria-hidden','true');else frame.removeAttribute('aria-hidden');
+    }
+    if(busy)loadingTimer=setTimeout(()=>{
+      if(!loading.hidden&&frame){message.hidden=false;retry.hidden=false;}
+    },30000);
+  };
+  retry.addEventListener('click',()=>{
+    if(frame){setLoading(true);try{frame.contentWindow.location.reload();}catch{if(currentUrl)show(currentUrl.href,false);}}
+  });
+  const isCurrent=(source,doc)=>{
+    try{return !!frame&&source===frame.contentWindow&&doc===frame.contentDocument;}catch{return false;}
+  };
+  window.poAttemptWorkspaceLoading=(source,doc)=>{
+    if(isCurrent(source,doc))setLoading(true);
+  };
+  window.poAttemptWorkspaceReady=(source,doc)=>{
+    if(isCurrent(source,doc))setLoading(false);
+  };
   const validAttempt=value=>{
     try{
       const u=new URL(value,location.href);
@@ -9972,10 +10018,12 @@ html body #poAttemptWorkspaceFrame{display:block!important;border:0!important;wi
   };
   const close=(clear=true)=>{
     if(frame){
-      try{frame.contentWindow.poPersistAttemptWorkspace?.();}catch{}
-      frame.remove();
+      const closing=frame;
       frame=null;
+      try{closing.contentWindow.poPersistAttemptWorkspace?.();}catch{}
+      closing.remove();
     }
+    setLoading(false);
     currentUrl=null;
     host.hidden=true;
     root.classList.remove('po-attempt-workspace-open');
@@ -10019,6 +10067,7 @@ html body #poAttemptWorkspaceFrame{display:block!important;border:0!important;wi
     f.title='Attempt assessment';
     f.src=u.href;
     frame=f;
+    setLoading(true);
     f.addEventListener('load',()=>{
       if(frame!==f)return;
       try{
