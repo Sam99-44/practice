@@ -18,6 +18,10 @@
   try{
     if(window.parent!==window&&window.parent.location.origin===location.origin&&window.parent.document.getElementById('poAttemptWorkspaceFrame')?.contentWindow===window){
       document.documentElement.classList.add('po-embedded-attempt');
+      window.parent.poAttemptWorkspaceLoading?.(window,document);
+      window.addEventListener('pagehide',()=>{
+        try{window.parent.poAttemptWorkspaceLoading?.(window,document);}catch{}
+      });
     }
   }catch{}
   window.poAttemptNavigateOutside=(value,replace=false)=>{
@@ -10167,14 +10171,17 @@ const postSubmitOverlay = document.getElementById("postSubmitOverlay");
 
   setInterval(touchCurrentQuizLock, 60 * 1000);
 
+  let poInitialMathPromise=Promise.resolve();
+  let poInitialWorkspaceRender=document.documentElement.classList.contains('po-embedded-attempt');
   function typesetMath(root=document){
     if (window.MathJax?.typesetClear) {
       try { window.MathJax.typesetClear([root]); } catch(e) {}
     }
     if (window.MathJax?.typesetPromise) {
-      window.MathJax.typesetPromise([root])
+      const rendering=window.MathJax.typesetPromise([root])
         .then(() => requestAnimationFrame(() => alignCompactInlineMath(root)))
         .catch(()=>{});
+      if(poInitialWorkspaceRender)poInitialMathPromise=Promise.allSettled([poInitialMathPromise,rendering]);
     }
   }
 
@@ -21366,9 +21373,45 @@ function formatSolutionHtml(solutionText){
   loadTopbarProfile();
   loadTopbarAnnouncementCount();
 
+  async function poRevealInitialWorkspace(){
+    if(!poInitialWorkspaceRender)return;
+    if(document.readyState==='loading')await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+    await Promise.race([
+      (async()=>{
+        try{
+          await window.MathJax?.startup?.promise;
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          await poInitialMathPromise;
+          await document.fonts?.ready;
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+        }catch{}
+      })(),
+      new Promise(resolve=>setTimeout(resolve,2500))
+    ]);
+    poInitialWorkspaceRender=false;
+    try{window.parent.poAttemptWorkspaceReady?.(window,document);}catch{}
+  }
   if (!quizId) {
     if (quizTitle) quizTitle.textContent = "Assessment not found";
     submitBtn.disabled = true;
+    if(poInitialWorkspaceRender){
+      showQuestionsContent();
+      poRevealInitialWorkspace();
+    }
+  } else if(poInitialWorkspaceRender){
+    loadQuiz().then(()=>{
+      if(document.body.classList.contains('assessment-loading')){
+        if(questionsDiv.querySelector('.inlineQuizLoading'))questionsDiv.replaceChildren();
+        showQuestionsContent();
+      }
+    }).catch(error=>{
+      console.error('Assessment could not be loaded:',error);
+      if(quizTitle)quizTitle.textContent='Could not load assessment';
+      setStatusMessage('Could not load assessment. Please refresh and try again.','errorState');
+      if(questionsDiv.querySelector('.inlineQuizLoading'))questionsDiv.replaceChildren();
+      submitBtn.disabled=true;
+      showQuestionsContent();
+    }).finally(poRevealInitialWorkspace);
   } else {
     loadQuiz();
   }
