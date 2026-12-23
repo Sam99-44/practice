@@ -22,6 +22,10 @@
 
 
 
+
+
+
+
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -80,6 +84,11 @@ const MICROSOFT_CALLBACK_URL = String(
 const MICROSOFT_AUTHORITY = "https://login.microsoftonline.com/common";
 
 const app = express();
+const trustProxyHops = (process.env.TRUST_PROXY_HOPS || "").trim();
+if (trustProxyHops !== "" && !/^(0|[1-9][0-9]?)$/.test(trustProxyHops)) {
+  throw new Error("TRUST_PROXY_HOPS must be a non-negative integer from 0 to 99");
+}
+app.set("trust proxy", trustProxyHops === "" ? (process.env.RENDER === "true" ? 1 : false) : Number(trustProxyHops));
 app.use(passport.initialize());
 
 async function generateUniqueGoogleUsername(email, displayName = "") {
@@ -8519,12 +8528,15 @@ async function poPSFindInitial(sub,t){
   const x=matches[0];if(!/^SUB_[a-z0-9]+$/i.test(x.subscription_code||'')||!Number.isFinite(Date.parse(x.next_payment_date)))throw Error('Subscription details unavailable');return x;
 }
 async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
-  const session=await mongoose.startSession();try{await session.withTransaction(async()=>{
-    if(await POExternalReceipt.findById(receipt).session(session))return;
+  const session=await mongoose.startSession();
+  let outcome;
+  try{await session.withTransaction(async()=>{
+    outcome=undefined;
+    if(await POExternalReceipt.findById(receipt).session(session)){outcome='duplicate_ignored';return;}
     const current=await POExternalSubscription.findById(sub._id).select('+authorizationCode').session(session);if(!current||current.reference!==sub.reference||current.provider!==sub.provider)throw Error('Checkout no longer matches');
     const user=await User.findById(sub._id).session(session);if(!user||String(user.email).toLowerCase()!==String(current.email).toLowerCase())throw Error('Account unavailable');
     let payment=await Payment.findOne({m_payment_id:current.reference,userId:user._id}).session(session);if(!payment||Number(payment.amount)!==PO_PRICE)throw Error('Unknown payment');
-    if(initial&&payment.status==='COMPLETE')return;
+    if(initial&&payment.status==='COMPLETE'){outcome='duplicate_ignored';return;}
     if(!initial){if(payment.status!=='COMPLETE'||!current.subscriptionCode||current.subscriptionCode!==sub.subscriptionCode)throw Error('Renewal not linked');payment=(await Payment.create([{userId:user._id,m_payment_id:'PO-PS-TEST-'+crypto.randomBytes(16).toString('hex'),plan:'monthly',amount:PO_PRICE,status:'PENDING'}],{session}))[0];}
     await POExternalReceipt.create([{_id:receipt,userId:user._id,reference:ref}],{session});
     const base=Math.max(Date.parse(paidAt),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);if(!Number.isFinite(base))throw Error('Invalid payment date');
@@ -8536,29 +8548,46 @@ async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
     user.paidUntil=until;user.subscriptionStatus='active';user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=new Date(paidAt);user.premiumExpiresAt=until;user.trialActive=false;await user.save({session});
     const provider=current.provider==='paystack'?'Paystack':'Ozow';const body=`Test payment verified via ${provider}. No real money charged.\nAmount: R99.00\nPayment reference: ${payment.m_payment_id}\nPremium access ends: ${formatEmailDate(until)} (South Africa)\n${current.provider==='paystack'?(current.planInterval==='hourly'?'Hourly sandbox renewal test.':'Monthly card subscription.'):'Bank payment: renew manually.'}\nThis is not a tax invoice.`;
     const notices=[{recipient:user.email,subject:'Practice [Online] — Test payment processed successfully',body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`}];if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:'Practice [Online] — Verified test payment',body:'Learner: '+user.email+'\n'+body});await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
-  });}finally{await session.endSession();}
+    outcome='payment_processed';
+  });return outcome;}finally{await session.endSession();}
 }
-async function poPSInitial(reference){const sub=await POExternalSubscription.findOne({reference,provider:'paystack'}).select('+authorizationCode');if(!sub)return;const payment=await Payment.findOne({m_payment_id:reference,userId:sub._id}).lean();if(payment?.status==='COMPLETE')return;const t=await poPSVerify(reference);const ps=await poPSFindInitial(sub,t);sub.customerId=t.customer.id;sub.customerCode=t.customer.customer_code;sub.authorizationCode=t.authorization.authorization_code;await poCreditExternal({sub,ref:reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:true});}
+async function poPSInitial(reference){
+  const sub=await POExternalSubscription.findOne({reference,provider:'paystack'}).select('+authorizationCode');
+  if(!sub)return 'unmatched_payment';
+  const payment=await Payment.findOne({m_payment_id:reference,userId:sub._id}).lean();
+  if(payment?.status==='COMPLETE')return 'duplicate_ignored';
+  const t=await poPSVerify(reference);
+  const ps=await poPSFindInitial(sub,t);
+  sub.customerId=t.customer.id;sub.customerCode=t.customer.customer_code;sub.authorizationCode=t.authorization.authorization_code;
+  return poCreditExternal({sub,ref:reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:true});
+}
 app.post('/api/paystack/webhook',async(req,res)=>{
   if(!poPaystackConfigured())return res.sendStatus(503);
   const expected=crypto.createHmac('sha512',poEnv('PAYSTACK_SECRET_KEY')).update(req.poPaystackRaw||Buffer.alloc(0)).digest('hex');
   if(!req.poPaystackRaw||!poHexEqual(req.get('x-paystack-signature'),expected))return res.sendStatus(401);
   const d=req.body?.data||{},event=req.body?.event;
+  const eventName=['charge.success','subscription.create','invoice.update','subscription.not_renew','subscription.disable','invoice.create','invoice.payment_failed','subscription.expiring_cards'].includes(event)?event:'other';
+  const rawTransactionId=event==='charge.success'?d.id:event==='invoice.update'?d.transaction?.id:null;
+  const transactionId=/^[0-9]{1,20}$/.test(String(rawTransactionId??''))?String(rawTransactionId):null;
+  const logContext={event:eventName,transactionId};
+  let outcome='acknowledged';
+  console.info('[PaystackWebhook] received',logContext);
   try{
-    if(event==='charge.success'&&String(d.reference||'').startsWith('PO-PS-TEST-'))await poPSInitial(d.reference);
+    if(event==='charge.success'&&String(d.reference||'').startsWith('PO-PS-TEST-'))outcome=await poPSInitial(d.reference);
     if(event==='subscription.create'){
       const pending=await POExternalSubscription.find({provider:'paystack',state:'pending',email:String(d.customer?.email||''),planCode:d.plan?.plan_code||''}).select('reference').limit(2);
-      if(pending.length===1)await poPSInitial(pending[0].reference);
+      if(pending.length===1)outcome=await poPSInitial(pending[0].reference);
     }
     if(event==='invoice.update'&&d.paid===true&&d.status==='success'){
       const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription?.subscription_code||''}).select('+authorizationCode');
-      if(sub){const t=await poPSVerify(d.transaction?.reference);if(!poPSMatch(sub,t))throw Error('Renewal customer mismatch');const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain!=='test'||ps.subscription_code!==sub.subscriptionCode||ps.plan?.plan_code!==sub.planCode||Number(ps.amount)!==9900)throw Error('Renewal subscription mismatch');await poCreditExternal({sub,ref:t.reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:false});}
+      if(sub){const t=await poPSVerify(d.transaction?.reference);if(!poPSMatch(sub,t))throw Error('Renewal customer mismatch');const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain!=='test'||ps.subscription_code!==sub.subscriptionCode||ps.plan?.plan_code!==sub.planCode||Number(ps.amount)!==9900)throw Error('Renewal subscription mismatch');outcome=await poCreditExternal({sub,ref:t.reference,receipt:'paystack:'+t.id,paidAt:t.paid_at,ps,initial:false});}
     }
     if(['subscription.not_renew','subscription.disable'].includes(event)){
       const sub=await POExternalSubscription.findOne({provider:'paystack',subscriptionCode:d.subscription_code||''});if(sub){const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode));if(ps.domain==='test'&&ps.subscription_code===sub.subscriptionCode&&ps.plan?.plan_code===sub.planCode&&Number(ps.customer?.id)===sub.customerId&&['non-renewing','cancelled','complete'].includes(ps.status))await poRecordCancellation(POExternalSubscription,sub,'Paystack');}
     }
+    console.info('[PaystackWebhook] '+outcome,{...logContext,httpStatus:200});
     return res.sendStatus(200);
-  }catch{console.warn('Paystack test event awaiting reconciliation:',String(event||'unknown'));return res.sendStatus(503);}
+  }catch{console.warn('[PaystackWebhook] awaiting_reconciliation',{...logContext,httpStatus:503});return res.sendStatus(503);}
 });
 app.post('/api/ozow/notify',async(req,res)=>{
   if(!poOzowConfigured())return res.sendStatus(503);
