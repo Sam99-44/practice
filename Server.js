@@ -8435,7 +8435,7 @@ async function poSubscriptionApi(token, action, method) {
   if(!response.ok||data.status!=="success"||Number(data.code)!==200)throw Error("PayFast subscription request not confirmed");
   return data.data?.response;
 }
-/* Paystack: existing sandbox plus an opt-in, restricted live pilot. Public live checkout is not enabled. */
+/* Paystack: separated sandbox/live checkout; explicit pilot and public sales flags. */
 const poEnv = key => String(process.env[key] || '').trim();
 const poTestEmail = () => (poEnv('PAYMENT_TEST_EMAIL') || poEnv('PAYFAST_TEST_EMAIL')).toLowerCase();
 const poPaystackKey = mode => mode==='live'?poEnv('PAYSTACK_LIVE_SECRET_KEY'):poEnv('PAYSTACK_SECRET_KEY');
@@ -8448,16 +8448,24 @@ const poPSReference = mode => 'PO-PS-'+(mode==='live'?'LIVE':'TEST')+'-'+crypto.
 const poPSReferenceFilter = mode => mode==='live'?/^PO-PS-LIVE-[a-f0-9]{32}$/:/^PO-PS-TEST-[a-f0-9]{32}$/;
 const poPSReceipt = (mode,id) => (mode==='live'?'paystack-live:':'paystack:')+id;
 const poVerifiedLearner = user => !!user&&user.role==='learner'&&['learner','practice'].includes(user.accountType)&&user.emailVerified===true;
-const poLivePilot = user => poVerifiedLearner(user)&&!!poLivePilotEmail()&&poLivePilotEmail()!==poTestEmail()&&poLivePilotEmail()!==poRenewalTestEmail()&&String(user.email).toLowerCase()===poLivePilotEmail();
 const poRenewalTestEmail = () => poEnv('PAYSTACK_RENEWAL_TEST_EMAIL').toLowerCase();
+const poPublicLive = () => poEnv('PAYSTACK_LIVE_PUBLIC_ENABLED')==='true';
+const poReservedTestEmail = email => {
+  const value=String(email||'').trim().toLowerCase();
+  const reserved=[poTestEmail(),poRenewalTestEmail(),poEnv('PAYFAST_TEST_EMAIL').toLowerCase(),poEnv('PAYMENT_TEST_EMAIL').toLowerCase()].filter(Boolean);
+  return !!value&&reserved.includes(value);
+};
+const poPilotConfigured = () => !!poLivePilotEmail()&&!poReservedTestEmail(poLivePilotEmail());
+const poLivePilot = user => poVerifiedLearner(user)&&poPilotConfigured()&&String(user.email).trim().toLowerCase()===poLivePilotEmail();
+const poLiveLearner = user => poVerifiedLearner(user)&&!!String(user.email||'').trim()&&!poReservedTestEmail(user.email)&&(poPublicLive()||poLivePilot(user));
 const poRenewalTestEnabled = () => poPaystackConfigured() && poEnv('PAYSTACK_RENEWAL_TEST_ENABLED') === 'true' && !!poRenewalTestEmail() && poRenewalTestEmail() !== poTestEmail() && /^PLN_[a-z0-9]+$/i.test(poEnv('PAYSTACK_RENEWAL_TEST_PLAN_CODE')) && poEnv('PAYSTACK_RENEWAL_TEST_PLAN_CODE') !== poEnv('PAYSTACK_PLAN_CODE');
 const poHourlyLearner = user => poRenewalTestEnabled() && !!user && user.role === 'learner' && ['learner','practice'].includes(user.accountType) && user.emailVerified === true && String(user.email).toLowerCase() === poRenewalTestEmail();
-const poGatewayLearner = (user, provider, mode='test') => mode==='live' ? provider==='paystack'&&poLivePilot(user) : poLearnerTest(user) || (provider === 'paystack' && poHourlyLearner(user));
-const poCheckoutMode = user => poLivePilot(user)?'live':'test';
+const poGatewayLearner = (user, provider, mode='test') => provider==='paystack'&&(mode==='live'?poLiveLearner(user):mode==='test'&&(poLearnerTest(user)||poHourlyLearner(user)));
+const poCheckoutMode = user => poLiveLearner(user)?'live':'test';
 const poOzowConfigured = () => poEnv('OZOW_TEST_MODE') === 'true' && poEnv('OZOW_STAGING_CONFIRMED') === 'true' && ['OZOW_API_KEY','OZOW_PRIVATE_KEY','OZOW_SITE_CODE'].every(k => !!poEnv(k));
 // Paystack is the only provider for NEW checkouts. Historical provider records are retained.
 const poGatewayEnabled = (provider,mode='test') => provider==='paystack' && !!APP_URL && !!API_URL && poPaystackConfigured(mode) && (mode==='live'
-  ? poEnv('PAYSTACK_LIVE_ENABLED')==='true' && /^whsec_/.test(poEnv('PAYSTACK_LIVE_WEBHOOK_SECRET')) && !!poLivePilotEmail() && poLivePilotEmail()!==poTestEmail() && poLivePilotEmail()!==poRenewalTestEmail()
+  ? poEnv('PAYSTACK_LIVE_ENABLED')==='true' && /^whsec_/.test(poEnv('PAYSTACK_LIVE_WEBHOOK_SECRET')) && (poPublicLive()||poPilotConfigured())
   : !!poTestEmail() && poEnv('PAYSTACK_ENABLED')==='true');
 const POExternalSubscription = mongoose.models.POExternalSubscription || mongoose.model('POExternalSubscription',new mongoose.Schema({
   _id:mongoose.Schema.Types.ObjectId, provider:{type:String,enum:['paystack','ozow'],required:true}, reference:{type:String,required:true}, email:String,
@@ -8466,7 +8474,7 @@ const POExternalSubscription = mongoose.models.POExternalSubscription || mongoos
   checkoutUrl:{type:String,select:false}
 },{timestamps:true}));
 const POExternalReceipt = mongoose.models.POExternalReceipt || mongoose.model('POExternalReceipt',new mongoose.Schema({_id:String,userId:mongoose.Schema.Types.ObjectId,reference:String,paymentReference:String},{timestamps:true}));
-const poRefOK = ref => typeof ref==='string' && /^[a-zA-Z0-9.-]{1,100}$/.test(ref);
+const poRefOK = ref => typeof ref==='string' && /^[a-zA-Z0-9._-]{1,100}$/.test(ref);
 const poHexEqual = (sent,expected) => typeof sent==='string' && /^[a-f0-9]+$/i.test(sent) && sent.length===expected.length && crypto.timingSafeEqual(Buffer.from(sent.toLowerCase()),Buffer.from(expected));
 const poProviderLabel = ref => poPSMode(ref)?'Paystack':String(ref||'').startsWith('PO-OZ-TEST-')?'Ozow':String(ref||'').startsWith('PO-TEST-')?'PayFast':'Other';
 const poTestReference = ref => /^PO-(?:(?:PS|OZ)-)?TEST-/.test(String(ref||''));
@@ -8516,16 +8524,22 @@ app.get('/api/payment-gateways',authRequired,async(req,res)=>{
     learnerAccountType: ['learner','practice'].includes(u?.accountType),
     emailVerified: u?.emailVerified === true,
     testEmailMatches: !!u && !!poTestEmail() && String(u.email).toLowerCase() === poTestEmail(),
-    paystackAvailable: poGatewayLearner(u,'paystack') && poGatewayEnabled('paystack')
+    paystackAvailable: poGatewayLearner(u,'paystack') && poGatewayEnabled('paystack'),
+    livePublicEnabled:poPublicLive(),
+    liveSalesEnabled:poGatewayEnabled('paystack','live'),
+    selectedMode:poCheckoutMode(u),
+    liveLearnerEligible:poLiveLearner(u)
   }));
   const s=await POExternalSubscription.findById(req.user.userId).lean();
   const old=await PORecurring.findById(req.user.userId).lean();
   const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();
   const mode=poCheckoutMode(u);
-  const crossMode=mode==='live'&&(!!old||(!!s&&poPSMode(s.reference)!=='live')||(!!u?.lastPaymentId&&poPSMode(u.lastPaymentId)!=='live')||!!await Payment.exists({userId:req.user.userId,m_payment_id:{$not:/^PO-PS-LIVE-[a-f0-9]{32}$/}}));
+  const crossMode=mode==='live'
+    ? (!!old||(!!s&&poPSMode(s.reference)!=='live')||(!!u?.lastPaymentId&&poPSMode(u.lastPaymentId)!=='live')||!!await Payment.exists({userId:req.user.userId,m_payment_id:{$not:/^PO-PS-LIVE-[a-f0-9]{32}$/}}))
+    : (poGatewayLearner(u,'paystack','test')&&(poPSMode(s?.reference)==='live'||poPSMode(u?.lastPaymentId)==='live'||!!await Payment.exists({userId:req.user.userId,m_payment_id:/^PO-PS-LIVE-/})));
   const paystack=!crossMode&&poGatewayLearner(u,'paystack',mode)&&poGatewayEnabled('paystack',mode);
   const pendingReference=!active&&s?.provider==='paystack'&&s.state==='pending'&&poPSMode(s.reference)!=null&&poPaystackConfigured(poPSMode(s.reference))&&String(s.email).toLowerCase()===String(u?.email).toLowerCase()?s.reference:null;
-  return res.json({paystack,ozow:false,test:mode==='test',mode,active,pendingReference,blocked:!!(crossMode||s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled'),...(crossMode?{message:'Use a new verified learner account for the live pilot. Historical test payments cannot be converted to live subscriptions.'}:{})});}catch{res.status(500).json({message:'Could not check payment options.'});}
+  return res.json({paystack,ozow:false,test:mode==='test',mode,active,pendingReference,blocked:!!(crossMode||s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled'),...(crossMode?{message:'This account has incompatible historical billing records. Contact Practice Online support before making a payment.'}:{})});}catch{res.status(500).json({message:'Could not check payment options.'});}
 });
 app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
   const provider=req.body?.provider;if(provider!=='paystack')return res.status(503).json({message:'This payment method is not available.'});
@@ -8544,7 +8558,7 @@ app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
       const legacy=await PORecurring.findById(u._id).session(session);if(legacy&&legacy.state!=='cancelled')throw Error('CHECKOUT_EXISTS');
       const current=await POExternalSubscription.findById(u._id).session(session);if(current&&['pending','active'].includes(current.state))throw Error('CHECKOUT_EXISTS');
       if(mode==='live'&&(legacy||current&&poPSMode(current.reference)!=='live'||(!!u.lastPaymentId&&poPSMode(u.lastPaymentId)!=='live')||await Payment.exists({userId:u._id,m_payment_id:{$not:/^PO-PS-LIVE-[a-f0-9]{32}$/}}).session(session)))throw Error('CROSS_MODE');
-      if(mode==='test'&&(current&&poPSMode(current.reference)==='live'||await Payment.exists({userId:u._id,m_payment_id:/^PO-PS-LIVE-/}).session(session)))throw Error('CROSS_MODE');
+      if(mode==='test'&&(current&&poPSMode(current.reference)==='live'||poPSMode(u.lastPaymentId)==='live'||await Payment.exists({userId:u._id,m_payment_id:/^PO-PS-LIVE-/}).session(session)))throw Error('CROSS_MODE');
       await User.updateOne({_id:u._id},{$inc:{__v:1}},{session});
       if(current)await POExternalSubscription.deleteOne({_id:u._id},{session});
       await POExternalSubscription.create([{_id:u._id,provider,reference,email:u.email,planCode:plan?.plan_code,planId:plan?.id,planInterval:plan?.interval}],{session});
@@ -8555,7 +8569,7 @@ app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
       if(d.reference!==reference)throw Error('Reference mismatch');url=poSafeCheckout(d.authorization_url,provider);
     }else url=await poOzStart(reference);
     await POExternalSubscription.updateOne({_id:user._id,reference},{$set:{checkoutUrl:url}});return res.json({url,reference});
-  }catch(e){if(e.message==='CROSS_MODE')return res.status(409).json({message:'Test and live billing records cannot be mixed. Contact support.'});if(['ACTIVE_ACCESS','CHECKOUT_EXISTS'].includes(e.message)||e.code===11000)return res.status(409).json({message:'An active plan or unresolved checkout already exists. Open My Subscription or contact support.'});console.warn('Gateway checkout not confirmed:',provider);return res.status(502).json({message:'Checkout could not be confirmed. Contact support before trying again; do not make a duplicate payment.'});}finally{if(session)await session.endSession();}
+  }catch(e){if(e.message==='CROSS_MODE')return res.status(409).json({message:'This account has incompatible historical billing records. Contact support before making a payment.'});if(['ACTIVE_ACCESS','CHECKOUT_EXISTS'].includes(e.message)||e.code===11000)return res.status(409).json({message:'An active plan or unresolved checkout already exists. Open My Subscription or contact support.'});console.warn('Gateway checkout not confirmed:',provider);return res.status(502).json({message:'Checkout could not be confirmed. Contact support before trying again; do not make a duplicate payment.'});}finally{if(session)await session.endSession();}
 });
 async function poPSVerify(reference,mode='test'){if(!poRefOK(reference))throw Error('Invalid transaction reference');const t=await poPS('/transaction/verify/'+encodeURIComponent(reference),'GET',undefined,mode);if(t.reference!==reference||t.domain!==mode||t.status!=='success'||Number(t.amount)!==9900||t.currency!=='ZAR'||t.channel!=='card'||!t.id||!Number.isFinite(Date.parse(t.paid_at)))throw Error('Transaction is not a verified R99 card payment');return t;}
 function poPSMatch(sub,t){return Number(sub.customerId)===Number(t.customer?.id)&&sub.customerCode===t.customer?.customer_code&&sub.authorizationCode===t.authorization?.authorization_code&&String(t.customer?.email||'').toLowerCase()===String(sub.email).toLowerCase();}
@@ -8802,7 +8816,7 @@ app.all('/api/ozow/return',(req,res)=>{const ref=req.query.reference;if(!/^PO-OZ
 app.get('/api/payment-gateways/status/:id',authRequired,async(req,res)=>{
   res.set('Cache-Control','no-store');try{const p=await Payment.findOne({m_payment_id:req.params.id,userId:req.user.userId}).lean();if(!p||!(/^(?:PO-PS-(?:TEST|LIVE)-|PO-OZ-TEST-)/.test(p.m_payment_id)))return res.sendStatus(404);return res.json({status:p.status});}catch{return res.sendStatus(500);}
 });
-// Recover an existing test payment without initiating another charge.
+// Recover an existing payment without initiating another charge.
 app.post('/api/payment-gateways/reconcile/:id',authRequired,async(req,res)=>{
   res.set('Cache-Control','no-store');
   const ref=req.params.id;
@@ -8827,7 +8841,7 @@ app.post('/api/payment-gateways/reconcile/:id',authRequired,async(req,res)=>{
       const currentSub=await POExternalSubscription.findOne({_id:user._id,reference:ref,provider:'paystack',state:'pending'}).select('+checkoutUrl').lean();
       if(!currentSub||currentPayment?.status!=='PENDING')return res.status(409).json({message:'Your payment status changed. Refresh My Subscription before paying again.'});
       let resumeUrl=null;
-      if(resumable&&currentSub.checkoutUrl&&poGatewayLearner(user,'paystack',mode)&&poGatewayEnabled('paystack',mode)){
+      if(resumable&&currentSub.checkoutUrl&&poCheckoutMode(user)===mode&&poGatewayLearner(user,'paystack',mode)&&poGatewayEnabled('paystack',mode)){
         try{resumeUrl=poSafeCheckout(currentSub.checkoutUrl,'paystack');}catch{}
       }
       const message=resumable
@@ -8925,7 +8939,7 @@ app.post("/api/payfast/itn", async (req,res) => {
         }
       }
       const user=await User.findById(payment.userId).session(session);
-      if (!user || String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase()) throw new Error("Unknown test learner");
+      if (!user || String(user.email).toLowerCase()!==process.env.PAYFAST_TEST_EMAIL.trim().toLowerCase() || poPSMode(user.lastPaymentId)==='live' || await Payment.exists({userId:user._id,m_payment_id:/^PO-PS-LIVE-/}).session(session)) throw new Error("Unknown or incompatible test learner");
       payment.status="COMPLETE";payment.payment_status_raw="COMPLETE";payment.pf_payment_id=d.pf_payment_id;payment.amount_gross=PO_PRICE;payment.amount_fee=Number(d.amount_fee||0);payment.amount_net=Number(d.amount_net||0);
       await payment.save({session});
       const now=new Date();const base=Math.max(now.getTime(),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
