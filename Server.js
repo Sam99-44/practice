@@ -505,6 +505,22 @@ async function sendNewRegistrationNotification(user, source = "Registration form
   });
 }
 
+// Shared, email-client-friendly layout for transactional and announcement emails.
+function buildPracticeEmailHtml(subject, html, text) {
+  const heading = String(subject || "Practice Online").replace(/^Practice (?:\[Online\]|Online)\s*[|—-]\s*/i, "").trim();
+  const plain = escapeEmailHtml(text || "").split(/\r?\n\s*\r?\n/).filter(Boolean)
+    .map(block => '<p style="margin:0 0 16px;line-height:1.65;overflow-wrap:anywhere;word-break:break-word">' + block.replace(/\r?\n/g, '<br>') + '</p>').join("");
+  const content = html || ('<h1 style="font-size:22px;line-height:1.35;font-weight:700;margin:0 0 22px;color:#19163f">' + escapeEmailHtml(heading) + '</h1>' + plain);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Practice Online</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;color:#172033;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f5f7"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #e2e5eb">
+<tr><td style="background:#19163f;color:#ffffff;padding:22px 26px;font-size:22px;font-weight:bold">Practice Online</td></tr>
+<tr><td style="padding:26px;font-size:15px;line-height:1.65;color:#172033;overflow-wrap:anywhere;word-break:break-word">${content}</td></tr>
+<tr><td style="border-top:1px solid #e2e5eb;padding:20px 26px;font-size:13px;line-height:1.6;color:#535c69"><strong style="color:#19163f">Practice Online</strong><br>Learn with understanding.<br><a style="color:#19163f" href="https://www.practiceonline.co.za">practiceonline.co.za</a><br>Support: <a style="color:#19163f" href="mailto:contactsupport@practiceonline.info">contactsupport@practiceonline.info</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 async function sendEmail({ to, subject, html, text }) {
   if (!BREVO_API_KEY) throw new Error("Missing BREVO_API_KEY on server");
   if (!BREVO_SENDER_EMAIL) throw new Error("Missing BREVO_SENDER_EMAIL on server");
@@ -517,7 +533,7 @@ async function sendEmail({ to, subject, html, text }) {
     },
     to: [{ email: String(to).trim() }],
     subject: String(subject || "").trim(),
-    htmlContent: html || undefined,
+    htmlContent: buildPracticeEmailHtml(subject, html, text),
     textContent: text || undefined,
   };
 
@@ -551,7 +567,7 @@ async function sendCategoryWelcome(user) {
   const benefits = ["Explore Mathematics quizzes from Grade 8 to Grade 12.","Access Foundation and Advanced questions.","Explore exam-style assessments (Premium access may be required).","Discover our GRAFCA Method for solving mathematical problems.","Access educational resources that support teaching and learning."];
   const closing = "We look forward to working with you to improve Mathematics education and help more learners reach their full potential.";
   try {
-    await sendEmail({to:claimed.email,subject:"Welcome to Practice Online",text:[`Dear ${name},`,"Welcome to Practice [Online]!",intro,...benefits,closing,"Get started: https://www.practiceonline.co.za","Kind regards,","The Practice [Online] Team","Learn with understanding."].join("\n\n"),html:`<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;color:#111827"><p>Dear ${escapeEmailHtml(name)},</p><h2 style="color:#1b1648">Welcome to Practice [Online]!</h2><p>${intro}</p><p>With your account, you can:</p><ul>${benefits.map(b=>`<li>${b}</li>`).join("")}</ul><p>${closing}</p><p><a href="https://www.practiceonline.co.za">Get started</a></p><p>Kind regards,<br><strong>The Practice [Online] Team</strong><br>Learn with understanding.</p></div>`});
+    await sendEmail({to:claimed.email,subject:"Welcome to Practice Online",text:[`Dear ${name},`,"Welcome to Practice Online!",intro,...benefits,closing,"Get started: https://www.practiceonline.co.za","Kind regards,","The Practice Online Team","Learn with understanding."].join("\n\n"),html:`<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;color:#111827"><p>Dear ${escapeEmailHtml(name)},</p><h2 style="color:#1b1648">Welcome to Practice Online!</h2><p>${intro}</p><p>With your account, you can:</p><ul>${benefits.map(b=>`<li>${b}</li>`).join("")}</ul><p>${closing}</p><p><a href="https://www.practiceonline.co.za">Get started</a></p><p>Kind regards,<br><strong>The Practice Online Team</strong><br>Learn with understanding.</p></div>`});
   } catch(error) { await User.updateOne({_id:claimed._id,categoryWelcomeClaimedAt:claimed.categoryWelcomeClaimedAt},{$set:{categoryWelcomeClaimedAt:null}}); throw error; }
 }
 function queueCategoryWelcome(user) { sendCategoryWelcome(user).catch(error=>console.error("Category welcome failed:",error.message)); }
@@ -575,7 +591,7 @@ async function sendBulkEmail({ recipients, subject, html, text }) {
     },
     to: cleanRecipients,
     subject: String(subject || "").trim(),
-    htmlContent: html || undefined,
+    htmlContent: buildPracticeEmailHtml(subject, html, text),
     textContent: text || undefined,
   };
 
@@ -3849,7 +3865,7 @@ app.post("/api/register", registerLimiter, async (req, res) => {
       const verifyButtonHtml = `
         <p style="margin:20px 0;">
           <a
-            href="${verifyUrl}"
+            href="${escapeEmailHtml(verifyUrl)}"
             target="_blank"
             style="
               display:inline-block;
@@ -3928,7 +3944,7 @@ Our team is committed to supporting you and helping you discover how Practice On
 
       await sendEmail({
         to: user.email,
-        subject: "Welcome to Practice Online - Verify Your Email",
+        subject: "Practice Online | Verify your email address",
         text: `Hi ${displayName},
 
 Welcome to Practice Online.
@@ -4084,13 +4100,13 @@ app.post("/api/resend-verification-email", async (req, res) => {
 
     await sendEmail({
       to: user.email,
-      subject: "Verify your Practice Online email",
-      text: `Hi ${user.username}, verify your email here: ${verifyUrl}`,
+      subject: "Practice Online | Verify your email address",
+      text: `Dear ${user.username},\n\nPlease verify your email address using the link below. The link expires in 24 hours.\n\n${verifyUrl}\n\nKind regards,\nPractice Online Team`,
       html: `
         <div style="font-family:Arial,sans-serif; line-height:1.6;">
-          <p>Hi ${user.username},</p>
+          <p>Dear ${escapeEmailHtml(user.username)},</p>
           <p>Please verify your email address by clicking the link below:</p>
-          <p><a href="${verifyUrl}" target="_blank">Verify Email</a></p>
+          <p><a href="${escapeEmailHtml(verifyUrl)}" target="_blank">Verify Email</a></p>
           <p>This link expires in 24 hours.</p>
           <p>Regards,<br/>Practice Online Team</p>
         </div>
@@ -8325,13 +8341,13 @@ app.post("/api/forgot-password-otp", async (req, res) => {
 
     await sendEmail({
       to: user.email,
-      subject: "Password reset code",
-      text: `Your reset code is: ${otp}. It expires in 10 minutes.`,
+      subject: "Practice Online | Password reset code",
+      text: `Your password reset code is: ${otp}. It expires in 10 minutes. Please do not share this code. If you did not request a password reset, you can ignore this email.\n\nKind regards,\nPractice Online Team`,
       html: `
         <div style="font-family:Arial,sans-serif; line-height:1.6;">
-          <p>Your reset code is:</p>
+          <p>Use the following code to reset your Practice Online password:</p>
           <p style="font-size:26px; font-weight:800; letter-spacing:3px;">${otp}</p>
-          <p>This code expires in 10 minutes.</p>
+          <p>This code expires in 10 minutes. Do not share it with anyone.</p><p>If you did not request a password reset, you can ignore this email.</p><p>Kind regards,<br>Practice Online Team</p>
         </div>
       `,
     });
@@ -8457,16 +8473,16 @@ const poReservedTestEmail = email => {
 };
 const poPilotConfigured = () => !!poLivePilotEmail()&&!poReservedTestEmail(poLivePilotEmail());
 const poLivePilot = user => poVerifiedLearner(user)&&poPilotConfigured()&&String(user.email).trim().toLowerCase()===poLivePilotEmail();
-const poLiveLearner = user => poVerifiedLearner(user)&&!!String(user.email||'').trim()&&!poReservedTestEmail(user.email)&&(poPublicLive()||poLivePilot(user));
+const poLiveLearner = user => poVerifiedLearner(user)&&!!String(user.email||'').trim()&&(poPublicLive()||poLivePilot(user));
 const poRenewalTestEnabled = () => poPaystackConfigured() && poEnv('PAYSTACK_RENEWAL_TEST_ENABLED') === 'true' && !!poRenewalTestEmail() && poRenewalTestEmail() !== poTestEmail() && /^PLN_[a-z0-9]+$/i.test(poEnv('PAYSTACK_RENEWAL_TEST_PLAN_CODE')) && poEnv('PAYSTACK_RENEWAL_TEST_PLAN_CODE') !== poEnv('PAYSTACK_PLAN_CODE');
 const poHourlyLearner = user => poRenewalTestEnabled() && !!user && user.role === 'learner' && ['learner','practice'].includes(user.accountType) && user.emailVerified === true && String(user.email).toLowerCase() === poRenewalTestEmail();
-const poGatewayLearner = (user, provider, mode='test') => provider==='paystack'&&(mode==='live'?poLiveLearner(user):mode==='test'&&(poLearnerTest(user)||poHourlyLearner(user)));
-const poCheckoutMode = user => poLiveLearner(user)?'live':'test';
+const poGatewayLearner = (user, provider, mode='live') => provider==='paystack'&&mode==='live'&&poLiveLearner(user);
+// Production checkout is live only. Historical sandbox records still reconcile by reference.
+const poCheckoutMode = () => 'live';
 const poOzowConfigured = () => poEnv('OZOW_TEST_MODE') === 'true' && poEnv('OZOW_STAGING_CONFIRMED') === 'true' && ['OZOW_API_KEY','OZOW_PRIVATE_KEY','OZOW_SITE_CODE'].every(k => !!poEnv(k));
 // Paystack is the only provider for NEW checkouts. Historical provider records are retained.
-const poGatewayEnabled = (provider,mode='test') => provider==='paystack' && !!APP_URL && !!API_URL && poPaystackConfigured(mode) && (mode==='live'
-  ? poEnv('PAYSTACK_LIVE_ENABLED')==='true' && /^whsec_/.test(poEnv('PAYSTACK_LIVE_WEBHOOK_SECRET')) && (poPublicLive()||poPilotConfigured())
-  : !!poTestEmail() && poEnv('PAYSTACK_ENABLED')==='true');
+const poGatewayEnabled = (provider,mode='live') => provider==='paystack' && mode==='live' && !!APP_URL && !!API_URL && poPaystackConfigured('live')
+  && poEnv('PAYSTACK_LIVE_ENABLED')==='true' && /^whsec_/.test(poEnv('PAYSTACK_LIVE_WEBHOOK_SECRET')) && (poPublicLive()||poPilotConfigured());
 const POExternalSubscription = mongoose.models.POExternalSubscription || mongoose.model('POExternalSubscription',new mongoose.Schema({
   _id:mongoose.Schema.Types.ObjectId, provider:{type:String,enum:['paystack','ozow'],required:true}, reference:{type:String,required:true}, email:String,
   state:{type:String,enum:['pending','active','paid','cancelled'],default:'pending'}, planCode:String, planId:Number, planInterval:String,
@@ -8511,25 +8527,6 @@ async function poOzStart(reference) {
 function poLearnerTest(user){return !!user&&user.role==='learner'&&['learner','practice'].includes(user.accountType)&&user.emailVerified===true&&String(user.email).toLowerCase()===poTestEmail();}
 app.get('/api/payment-gateways',authRequired,async(req,res)=>{
   res.set('Cache-Control','no-store');try{const u=await User.findById(req.user.userId);
-  console.info('[PaymentGateways] Paystack test eligibility:', JSON.stringify({
-    enabledFlag: poEnv('PAYSTACK_ENABLED') === 'true',
-    testMode: poEnv('PAYSTACK_MODE') === 'test',
-    testSecretKeyFormat: /^sk_test_/.test(poEnv('PAYSTACK_SECRET_KEY')),
-    planCodeFormat: /^PLN_[a-z0-9]+$/i.test(poEnv('PAYSTACK_PLAN_CODE')),
-    appUrlConfigured: !!APP_URL,
-    apiUrlConfigured: !!API_URL,
-    testEmailConfigured: !!poTestEmail(),
-    learnerFound: !!u,
-    learnerRole: u?.role === 'learner',
-    learnerAccountType: ['learner','practice'].includes(u?.accountType),
-    emailVerified: u?.emailVerified === true,
-    testEmailMatches: !!u && !!poTestEmail() && String(u.email).toLowerCase() === poTestEmail(),
-    paystackAvailable: poGatewayLearner(u,'paystack') && poGatewayEnabled('paystack'),
-    livePublicEnabled:poPublicLive(),
-    liveSalesEnabled:poGatewayEnabled('paystack','live'),
-    selectedMode:poCheckoutMode(u),
-    liveLearnerEligible:poLiveLearner(u)
-  }));
   const s=await POExternalSubscription.findById(req.user.userId).lean();
   const old=await PORecurring.findById(req.user.userId).lean();
   const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();
@@ -8538,8 +8535,8 @@ app.get('/api/payment-gateways',authRequired,async(req,res)=>{
     ? (!!old||(!!s&&poPSMode(s.reference)!=='live')||(!!u?.lastPaymentId&&poPSMode(u.lastPaymentId)!=='live')||!!await Payment.exists({userId:req.user.userId,m_payment_id:{$not:/^PO-PS-LIVE-[a-f0-9]{32}$/}}))
     : (poGatewayLearner(u,'paystack','test')&&(poPSMode(s?.reference)==='live'||poPSMode(u?.lastPaymentId)==='live'||!!await Payment.exists({userId:req.user.userId,m_payment_id:/^PO-PS-LIVE-/})));
   const paystack=!crossMode&&poGatewayLearner(u,'paystack',mode)&&poGatewayEnabled('paystack',mode);
-  const pendingReference=!active&&s?.provider==='paystack'&&s.state==='pending'&&poPSMode(s.reference)!=null&&poPaystackConfigured(poPSMode(s.reference))&&String(s.email).toLowerCase()===String(u?.email).toLowerCase()?s.reference:null;
-  return res.json({paystack,ozow:false,test:mode==='test',mode,active,pendingReference,blocked:!!(crossMode||s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled'),...(crossMode?{message:'This account has incompatible historical billing records. Contact Practice Online support before making a payment.'}:{})});}catch{res.status(500).json({message:'Could not check payment options.'});}
+  const pendingReference=!active&&s?.provider==='paystack'&&s.state==='pending'&&poPSMode(s.reference)==='live'&&poPaystackConfigured('live')&&String(s.email).toLowerCase()===String(u?.email).toLowerCase()?s.reference:null;
+  return res.json({paystack,ozow:false,test:mode==='test',mode,active,pendingReference,blocked:!!(crossMode||s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled'),...(crossMode?{message:'Your account has earlier billing records that require review. Please contact support before subscribing.'}:{})});}catch{res.status(500).json({message:'Could not check payment options.'});}
 });
 app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
   const provider=req.body?.provider;if(provider!=='paystack')return res.status(503).json({message:'This payment method is not available.'});
@@ -8548,7 +8545,7 @@ app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
     const user=await User.findById(req.user.userId);const mode=poCheckoutMode(user);
     if(!poGatewayLearner(user,provider,mode)||!poGatewayEnabled(provider,mode))return res.status(403).json({message:'Checkout is not enabled for this verified learner.'});
     // Explicit live consent prevents a cached sandbox UI from starting a real payment.
-    if(mode==='live'&&req.body?.paymentMode!=='live')return res.status(409).json({message:'Refresh Pricing and confirm the real monthly payment.'});
+    if(mode==='live'&&req.body?.paymentMode!=='live')return res.status(409).json({message:'Please refresh Pricing and confirm your monthly subscription.'});
     if(mode==='test'&&req.body?.paymentMode==='live')return res.status(409).json({message:'Payment mode changed. Refresh Pricing.'});
     const plan=await poPSPlan(user,mode);
     const reference=poPSReference(mode);
@@ -8605,8 +8602,10 @@ async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
     }else {current.state='paid';if(initial)current.startedAt=new Date(paidAt);}
     await current.save({session});payment.status='COMPLETE';payment.payment_status_raw='COMPLETE';payment.amount_gross=PO_PRICE;await payment.save({session});
     user.paidUntil=until;user.subscriptionStatus='active';user.lastPaymentId=payment.m_payment_id;user.premium=true;user.premiumActivatedAt=new Date(paidAt);user.premiumExpiresAt=until;user.trialActive=false;await user.save({session});
-    const provider=current.provider==='paystack'?'Paystack':'Ozow';const isTest=mode!=='live';const body=`${isTest?'Test payment verified via '+provider+'. No real money charged.':'Payment verified via '+provider+'.'}\nAmount: R99.00\nPayment reference: ${payment.m_payment_id}\nPremium access ends: ${formatEmailDate(until)} (South Africa)\n${current.provider==='paystack'?(current.planInterval==='hourly'?'Hourly sandbox renewal test.':'Monthly card subscription.'):'Bank payment: renew manually.'}\nThis is not a tax invoice.`;
-    const notices=[{recipient:user.email,subject:isTest?'Practice [Online] — Test payment processed successfully':'Practice [Online] — Payment processed successfully',body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`}];if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:isTest?'Practice [Online] — Verified test payment':'Practice [Online] — Verified payment',body:'Learner: '+user.email+'\n'+body});await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
+    const provider=current.provider==='paystack'?'Paystack':'Ozow';const isTest=mode!=='live';
+    const renewalDetails=current.provider==='paystack'?(current.nextExpectedAt?'Next scheduled payment: '+formatEmailDate(current.nextExpectedAt)+' (South Africa).':'No automatic renewal date is currently scheduled.'):'Renew manually when your access ends.';
+    const body=`${isTest?'A sandbox transaction was verified. No funds were collected.':initial?'Thank you for subscribing to Practice Online Premium. Your payment has been confirmed and your Premium access is active.':'Thank you for continuing your Practice Online Premium subscription. Your renewal payment has been confirmed.'}\n\nPlan: Practice Online Premium\nPayment provider: ${provider}\nAmount: R99.00\nPayment reference: ${payment.m_payment_id}\nPayment date: ${formatEmailDate(paidAt)} (South Africa)\nPremium access ends: ${formatEmailDate(until)} (South Africa)\n${isTest?'Sandbox billing only.':renewalDetails}\n\nYou can manage your subscription and view your payment history in your Practice Online account.\n\nThis payment confirmation is not a tax invoice.`;
+    const notices=[{recipient:user.email,subject:isTest?'Practice Online | Sandbox transaction confirmed':initial?'Practice Online | Premium subscription confirmed':'Practice Online | Premium subscription renewed',body:`Dear ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice Online Team`}];if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:isTest?'Practice Online | Sandbox transaction verified':'Practice Online | Payment confirmed',body:'Learner: '+user.email+'\n\n'+body});await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
     outcome='payment_processed';
   });return outcome;}finally{await session.endSession();}
 }
@@ -8642,7 +8641,7 @@ async function poPSFailedRenewal(d,mode='test') {
         outcome='failure_customer_mismatch';return;
       }
       const user=await User.findById(sub._id).session(session);
-      if(!(mode==='live'?poVerifiedLearner(user):poGatewayLearner(user,'paystack'))||String(user.email).toLowerCase()!==String(sub.email).toLowerCase()){
+      if(!(mode==='live'?poVerifiedLearner(user):(poLearnerTest(user)||poHourlyLearner(user)))||String(user.email).toLowerCase()!==String(sub.email).toLowerCase()){
         outcome='failure_account_ineligible';return;
       }
       const original=await Payment.findOne({userId:user._id,m_payment_id:sub.reference,status:'COMPLETE'}).session(session);
@@ -8651,11 +8650,11 @@ async function poPSFailedRenewal(d,mode='test') {
       const access=end>Date.now()
         ? 'Your current Premium access remains available until '+formatEmailDate(new Date(end))+' (South Africa).'
         : 'Your previous paid access has ended. Please check My Subscription for your current access.';
-      const body='Your automatic R99.00 Premium subscription payment was unsuccessful. No successful renewal payment was recorded.\n\n'+access+
-        '\n\nPlease sign in to Practice Online and check My Subscription before making another payment. Contact our support team if you need help.'+(mode==='test'?'\n\nThis is a test subscription notification. No real money was charged.':'');
-      const notices=[{recipient:user.email,subject:mode==='test'?'Practice [Online] — Test subscription payment unsuccessful':'Practice [Online] — Subscription payment unsuccessful',body:'Hi '+(user.firstName||'Learner')+',\n\n'+body+'\n\nKind regards,\nPractice [Online] Team'}];
+      const body='We were unable to process your automatic R99.00 monthly Premium subscription payment. No successful renewal has been recorded.\n\n'+access+
+        '\n\nPlease sign in to Practice Online and check My Subscription before making another payment. Contact our support team if you need help.'+(mode==='test'?'\n\nThis notification relates to a sandbox subscription. No funds were collected.':'');
+      const notices=[{recipient:user.email,subject:mode==='test'?'Practice Online | Sandbox subscription payment unsuccessful':'Practice Online | Subscription payment unsuccessful',body:'Dear '+(user.firstName||'Learner')+',\n\n'+body+'\n\nKind regards,\nPractice Online Team'}];
       if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase()){
-        notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:mode==='test'?'Practice [Online] — Test subscription renewal unsuccessful':'Practice [Online] — Subscription renewal unsuccessful',body:'Learner: '+user.email+'\nInvoice: '+invoiceCode+'\n\n'+body});
+        notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:mode==='test'?'Practice Online | Sandbox subscription renewal unsuccessful':'Practice Online | Subscription renewal unsuccessful',body:'Learner: '+user.email+'\nInvoice: '+invoiceCode+'\n\n'+body});
       }
       await POExternalReceipt.create([{_id:receipt,userId:user._id,reference:invoiceCode}],{session});
       await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
@@ -8739,13 +8738,13 @@ async function poPSRefund(d,mode){
     if(previous&&JSON.stringify(previous.refunds.map(r=>({id:r.id,amountMinor:r.amountMinor,status:r.status})))===JSON.stringify(next.refunds)&&accessRevoked===previous.accessRevoked&&reviewRequired===previous.reviewRequired){outcome='duplicate_ignored';return;}
     const record={...next,mode,userId:payment.userId,transactionId,accessRevoked,reviewRequired};
     await PORefundState.updateOne({_id:paymentReference},{$set:record},{upsert:true,session});
-    const notices=[];const test=mode==='test'?'Test ':'';
+    const notices=[];const test=mode==='test'?'Sandbox ':'';
     if(user?.email&&(next.processedMinor>(previous?.processedMinor||0)||accessRevoked&&!previous?.accessRevoked)){
       const total=(next.processedMinor/100).toFixed(2);const access=accessRevoked?'Premium access for this fully refunded payment has ended.':reviewRequired?'Your access is under review. Contact support if you have questions.':'No access change has been made by this refund notification.';
-      const body=`Refund processed by Paystack.\nOriginal payment: ${paymentReference}\nTotal refunded: R${total}\n${access}\n${mode==='test'?'Sandbox only. No real money refunded.\n':''}Please allow your bank time to reflect the refund. This is not a tax invoice.`;
-      notices.push({recipient:user.email,subject:`Practice [Online] — ${test}Refund processed`,body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`});
+      const body=`Your refund has been processed by Paystack.\n\nOriginal payment reference: ${paymentReference}\nTotal refunded: R${total}\n${access}\n${mode==='test'?'Sandbox only. No real money refunded.\n':''}Please allow time for your bank to reflect the refund. If you have questions, contact our support team. This confirmation is not a tax invoice.`;
+      notices.push({recipient:user.email,subject:`Practice Online | ${test}Refund processed`,body:`Dear ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice Online Team`});
     }
-    if(SUPPORT_NOTIFICATION_EMAIL&&(reviewRequired||next.processedMinor>(previous?.processedMinor||0)||next.failed&&!previous?.failed))notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:`Practice [Online] — ${test}Refund update${reviewRequired?' (review required)':''}`,body:`Payment: ${paymentReference}\nTransaction ID: ${transactionId}\nProcessed: R${(next.processedMinor/100).toFixed(2)}\nPending: R${(next.pendingMinor/100).toFixed(2)}\nAccess revoked: ${accessRevoked?'Yes':'No'}\nReview required: ${reviewRequired?'Yes':'No'}`});
+    if(SUPPORT_NOTIFICATION_EMAIL&&(reviewRequired||next.processedMinor>(previous?.processedMinor||0)||next.failed&&!previous?.failed))notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:`Practice Online | ${test}Refund update${reviewRequired?' (review required)':''}`,body:`Payment: ${paymentReference}\nTransaction ID: ${transactionId}\nProcessed: R${(next.processedMinor/100).toFixed(2)}\nPending: R${(next.pendingMinor/100).toFixed(2)}\nAccess revoked: ${accessRevoked?'Yes':'No'}\nReview required: ${reviewRequired?'Yes':'No'}`});
     if(notices.length)await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
     outcome=reviewRequired?'refund_review_required':accessRevoked?'refund_access_revoked':'refund_synchronized';
   });return outcome;}finally{await session.endSession();}
@@ -8870,9 +8869,9 @@ async function poRecordCancellation(Model, sub, provider) {
     if(!user?.email)return;
     const end=Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
     const access=end>Date.now()?`Your Premium access remains available until ${formatEmailDate(new Date(end))} (South Africa).`:'Your paid access has ended.';
-    const isTest=poPSMode(sub.reference)!=='live';const body=`Automatic renewal has been cancelled through ${provider}. No further automatic payments are scheduled.\n${access}${isTest?'\nThis is a test subscription. No real money was charged.':''}`;
-    const notices=[{recipient:user.email,subject:isTest?'Practice [Online] — Test subscription cancellation confirmed':'Practice [Online] — Subscription cancellation confirmed',body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`}];
-    if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:isTest?'Practice [Online] — Test subscription cancelled':'Practice [Online] — Subscription cancelled',body:`Learner: ${user.email}\n${body}`});
+    const isTest=poPSMode(sub.reference)!=='live';const body=`We confirm that automatic renewal of your Premium subscription has been cancelled through ${provider}. No further automatic payments are scheduled.\n\n${access}\n\nYou can view your subscription details in your Practice Online account.${isTest?'\nThis was a sandbox subscription. No funds were collected.':''}`;
+    const notices=[{recipient:user.email,subject:isTest?'Practice Online | Sandbox subscription cancellation confirmed':'Practice Online | Subscription cancellation confirmed',body:`Dear ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice Online Team`}];
+    if(SUPPORT_NOTIFICATION_EMAIL&&SUPPORT_NOTIFICATION_EMAIL.toLowerCase()!==String(user.email).toLowerCase())notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:isTest?'Practice Online | Sandbox subscription cancelled':'Practice Online | Subscription cancelled',body:`Learner: ${user.email}\n${body}`});
     await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
   }); } finally {await session.endSession();}
 }
@@ -8950,8 +8949,8 @@ app.post("/api/payfast/itn", async (req,res) => {
       // Queue confirmations in the same transaction as the verified payment.
       // A repeated ITN exits on COMPLETE above, without extending access or queuing again.
       const period = `Payment: R${PO_PRICE.toFixed(2)} (sandbox test; no real money charged)\nPlan: Premium — one calendar month\nPayment processed: ${formatEmailDate(now)} (South Africa)\nAccess extended from: ${formatEmailDate(new Date(base))} (South Africa)\nPremium expires: ${formatEmailDate(until)} (South Africa)\nPayment reference: ${payment.m_payment_id}`;
-      const notices = [{ recipient: user.email, subject: "Practice [Online] — Test payment processed successfully", body: `Hi ${user.firstName || "Learner"},\n\nYour test payment has been processed successfully. Premium access is active.\n\n${period}\n\nThis is a test confirmation, not a tax invoice. ${recurring?"Monthly recurring test subscription payment.":"No automatic renewal has been set up."}\n\nKind regards,\nPractice [Online] Team` }];
-      if (SUPPORT_NOTIFICATION_EMAIL && SUPPORT_NOTIFICATION_EMAIL.toLowerCase() !== String(user.email).toLowerCase()) notices.push({ recipient: SUPPORT_NOTIFICATION_EMAIL, subject: "Practice [Online] — Verified test payment", body: `A test payment has been verified and Premium access has been extended.\nLearner: ${user.fullName || user.firstName || "Learner"}\nEmail: ${user.email}\nLearner number: ${user.learnerNumber || user.studentNumber || "Not assigned"}\n\n${period}` });
+      const notices = [{ recipient: user.email, subject: "Practice Online | Sandbox transaction confirmed", body: `Hi ${user.firstName || "Learner"},\n\nYour test payment has been processed successfully. Premium access is active.\n\n${period}\n\nThis is a test confirmation, not a tax invoice. ${recurring?"Monthly recurring test subscription payment.":"No automatic renewal has been set up."}\n\nKind regards,\nPractice Online Team` }];
+      if (SUPPORT_NOTIFICATION_EMAIL && SUPPORT_NOTIFICATION_EMAIL.toLowerCase() !== String(user.email).toLowerCase()) notices.push({ recipient: SUPPORT_NOTIFICATION_EMAIL, subject: "Practice Online | Sandbox transaction verified", body: `A test payment has been verified and Premium access has been extended.\nLearner: ${user.fullName || user.firstName || "Learner"}\nEmail: ${user.email}\nLearner number: ${user.learnerNumber || user.studentNumber || "Not assigned"}\n\n${period}` });
       await PaymentConfirmationNotice.insertMany(notices, {session, ordered:true});
     });
     return res.status(200).send("OK");
@@ -9091,15 +9090,15 @@ app.post("/api/announcements", authRequired, announcementManagerOnly, async (req
             <div style="font-family:Arial,sans-serif; line-height:1.6;">
               <p>Hello,</p>
               <p>A new announcement has been posted on Practice Online.</p>
-              <p><b>${announcement.title}</b></p>
-              <p>${announcement.message}</p>
+              <p><b>${escapeEmailHtml(announcement.title)}</b></p>
+              <p>${escapeEmailHtml(announcement.message)}</p>
               ${
                 announcement.category === "class" || announcement.category === "all"
                   ? `
                     <p>
-                      <b>Meeting date:</b> ${announcement.meetingDate || "Not set"}<br/>
-                      <b>Meeting time:</b> ${announcement.meetingTime || "Not set"}<br/>
-                      <b>Meeting link:</b> ${announcement.meetingLink || "Not set"}
+                      <b>Meeting date:</b> ${escapeEmailHtml(announcement.meetingDate || "Not set")}<br/>
+                      <b>Meeting time:</b> ${escapeEmailHtml(announcement.meetingTime || "Not set")}<br/>
+                      <b>Meeting link:</b> ${escapeEmailHtml(announcement.meetingLink || "Not set")}
                     </p>
                   `
                   : ""
@@ -9108,8 +9107,8 @@ app.post("/api/announcements", authRequired, announcementManagerOnly, async (req
                 announcement.category === "quiz" || announcement.category === "all"
                   ? `
                     <p>
-                      <b>Due date:</b> ${announcement.dueDate || "Not set"}<br/>
-                      <b>Status:</b> ${announcement.quizStatus || "Open"}
+                      <b>Due date:</b> ${escapeEmailHtml(announcement.dueDate || "Not set")}<br/>
+                      <b>Status:</b> ${escapeEmailHtml(announcement.quizStatus || "Open")}
                     </p>
                   `
                   : ""
