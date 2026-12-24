@@ -8465,7 +8465,7 @@ const POExternalSubscription = mongoose.models.POExternalSubscription || mongoos
   customerId:Number, customerCode:String, authorizationCode:{type:String,select:false}, subscriptionCode:String, nextExpectedAt:Date, startedAt:Date,
   checkoutUrl:{type:String,select:false}
 },{timestamps:true}));
-const POExternalReceipt = mongoose.models.POExternalReceipt || mongoose.model('POExternalReceipt',new mongoose.Schema({_id:String,userId:mongoose.Schema.Types.ObjectId,reference:String},{timestamps:true}));
+const POExternalReceipt = mongoose.models.POExternalReceipt || mongoose.model('POExternalReceipt',new mongoose.Schema({_id:String,userId:mongoose.Schema.Types.ObjectId,reference:String,paymentReference:String},{timestamps:true}));
 const poRefOK = ref => typeof ref==='string' && /^[a-zA-Z0-9.-]{1,100}$/.test(ref);
 const poHexEqual = (sent,expected) => typeof sent==='string' && /^[a-f0-9]+$/i.test(sent) && sent.length===expected.length && crypto.timingSafeEqual(Buffer.from(sent.toLowerCase()),Buffer.from(expected));
 const poProviderLabel = ref => poPSMode(ref)?'Paystack':String(ref||'').startsWith('PO-OZ-TEST-')?'Ozow':String(ref||'').startsWith('PO-TEST-')?'PayFast':'Other';
@@ -8583,7 +8583,7 @@ async function poCreditExternal({sub,ref,receipt,paidAt,ps,initial}){
     let payment=await Payment.findOne({m_payment_id:current.reference,userId:user._id}).session(session);if(!payment||Number(payment.amount)!==PO_PRICE)throw Error('Unknown payment');
     if(initial&&payment.status==='COMPLETE'){outcome='duplicate_ignored';return;}
     if(!initial){if(payment.status!=='COMPLETE'||!current.subscriptionCode||current.subscriptionCode!==sub.subscriptionCode)throw Error('Renewal not linked');payment=(await Payment.create([{userId:user._id,m_payment_id:poPSReference(poPSMode(current.reference)),plan:'monthly',amount:PO_PRICE,status:'PENDING'}],{session}))[0];}
-    await POExternalReceipt.create([{_id:receipt,userId:user._id,reference:ref}],{session});
+    await POExternalReceipt.create([{_id:receipt,userId:user._id,reference:ref,paymentReference:payment.m_payment_id}],{session});
     const base=Math.max(Date.parse(paidAt),Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);if(!Number.isFinite(base))throw Error('Invalid payment date');
     let until=addOneSouthAfricanCalendarMonth(base);
     if(ps){const next=Date.parse(ps.next_payment_date);if(current.planInterval==='hourly'){until=new Date(Number.isFinite(next)&&next>base&&next<=base+3600000?next:base+3600000);}else if(Number.isFinite(next)&&next>Date.parse(paidAt)&&next>base)until=new Date(next);else {const day=Math.min(Number(poLocalDate(paidAt).slice(-2)),28);until=poAnchorMonth(base,day);}if(until.getTime()<=base)throw Error('Invalid next billing date');
@@ -8654,6 +8654,89 @@ async function poPSFailedRenewal(d,mode='test') {
   }finally{await session.endSession();}
 }
 
+// Refunds are initiated ONLY by an administrator in the Paystack Dashboard.
+// This integration reads Paystack's refund state; it never creates a refund.
+const PORefundState=mongoose.models.PORefundState||mongoose.model('PORefundState',new mongoose.Schema({
+  _id:String,userId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},mode:String,transactionId:String,
+  refunds:[{_id:false,id:String,amountMinor:Number,status:String}],processedMinor:{type:Number,default:0},pendingMinor:{type:Number,default:0},
+  failed:{type:Boolean,default:false},needsAttention:{type:Boolean,default:false},accessRevoked:{type:Boolean,default:false},reviewRequired:{type:Boolean,default:false}
+},{timestamps:true}));
+const poRefundEvents=['refund.pending','refund.processing','refund.needs-attention','refund.failed','refund.processed'];
+const poRefundStatuses=['pending','processing','needs-attention','failed','processed'];
+const poRefundId=v=>(typeof v==='string'||typeof v==='number'&&Number.isSafeInteger(v))&&/^\d{1,20}$/.test(String(v))?String(v):null;
+function poNormalizeRefunds(list,transactionId,mode){
+  if(!Array.isArray(list)||!list.length||list.length>=100)throw Error('Refund list unavailable or incomplete');
+  const ids=new Set();return list.map(r=>{const id=poRefundId(r.id),transaction=poRefundId(r.transaction?.id??r.transaction),amount=Number(r.amount);
+    if(!id||ids.has(id)||transaction!==transactionId||r.domain!==mode||r.currency!=='ZAR'||!Number.isSafeInteger(amount)||amount<=0||amount>9900||!poRefundStatuses.includes(r.status))throw Error('Refund record mismatch');
+    ids.add(id);return {id,amountMinor:amount,status:r.status};});
+}
+function poMergeRefunds(prior,fetched){
+  const byId=new Map(prior.map(r=>[r.id,{id:r.id,amountMinor:r.amountMinor,status:r.status}]));
+  for(const r of fetched){const old=byId.get(r.id);if(old&&old.amountMinor!==r.amountMinor)throw Error('Refund amount changed');if(old?.status==='processed')continue;byId.set(r.id,r);}
+  const refunds=[...byId.values()].sort((a,b)=>a.id.localeCompare(b.id));
+  const processedMinor=refunds.filter(r=>r.status==='processed').reduce((s,r)=>s+r.amountMinor,0);
+  const pendingMinor=refunds.filter(r=>['pending','processing','needs-attention'].includes(r.status)).reduce((s,r)=>s+r.amountMinor,0);
+  if(processedMinor>9900||processedMinor+pendingMinor>9900)throw Error('Refund totals exceed original payment');
+  return {refunds,processedMinor,pendingMinor,failed:refunds.some(r=>r.status==='failed'),needsAttention:refunds.some(r=>r.status==='needs-attention')};
+}
+function poRefundView(record){
+  if(!record)return null;
+  return {status:record.processedMinor===9900?'REFUNDED':record.processedMinor>0?'PARTIALLY_REFUNDED':record.pendingMinor>0?'REFUND_PENDING':record.failed?'REFUND_FAILED':'NONE',
+    refundedAmount:record.processedMinor/100,pendingAmount:record.pendingMinor/100,needsAttention:!!record.needsAttention,accessRevoked:!!record.accessRevoked,reviewRequired:!!record.reviewRequired};
+}
+function poCanRevokeRefundAccess({mode,user,sub,payment,otherPayments,legacy,enabled}){
+  return enabled&&mode==='live'&&poVerifiedLearner(user)&&user.lastPaymentId===payment.m_payment_id&&sub?.provider==='paystack'&&sub.state==='cancelled'&&sub.reference===payment.m_payment_id&&poPSMode(sub.reference)==='live'&&!otherPayments&&!legacy;
+}
+async function poPSRefund(d,mode){
+  const ref=d.transaction_reference??d.transaction?.reference;
+  if(d.domain!=null&&d.domain!==mode)return 'refund_mode_mismatch';
+  if(typeof ref!=='string'||!/^[a-zA-Z0-9._-]{1,100}$/.test(ref))throw Error('Refund transaction reference missing');
+  // Do not accept an amount or status from the event itself. Read the authoritative transaction and refunds.
+  const t=await poPS('/transaction/verify/'+encodeURIComponent(ref),'GET',undefined,mode);
+  const transactionId=poRefundId(t.id);
+  if(!transactionId||t.reference!==ref||t.domain!==mode||Number(t.amount)!==9900||t.currency!=='ZAR'||t.channel!=='card')return 'refund_unmatched_transaction';
+  const receipt=await POExternalReceipt.findById(poPSReceipt(mode,transactionId)).lean();
+  if(!receipt){if(poPSMode(ref)===mode)throw Error('Verified payment receipt not yet recorded');return 'refund_unmatched_receipt';}
+  if(receipt.reference!==ref)throw Error('Refund receipt reference mismatch');
+  const paymentReference=receipt.paymentReference||(poPSMode(ref)===mode?ref:null);
+  if(!paymentReference||poPSMode(paymentReference)!==mode){console.warn('[PaystackRefund] historical renewal mapping requires manual review',{mode,transactionId});throw Error('Historical refund mapping unavailable');}
+  const fetched=poNormalizeRefunds(await poPS('/refund?transaction='+encodeURIComponent(transactionId)+'&currency=ZAR&perPage=100&page=1','GET',undefined,mode),transactionId,mode);
+  const session=await mongoose.startSession();let outcome;
+  try{await session.withTransaction(async()=>{
+    const payment=await Payment.findOne({m_payment_id:paymentReference,userId:receipt.userId,status:'COMPLETE'}).session(session);
+    if(!payment||Number(payment.amount)!==99)throw Error('Original payment not found');
+    const user=await User.findById(payment.userId).session(session);
+    const previous=await PORefundState.findById(paymentReference).session(session);
+    if(previous&&(previous.mode!==mode||previous.transactionId!==transactionId||String(previous.userId)!==String(payment.userId)))throw Error('Refund identity mismatch');
+    const next=poMergeRefunds(previous?.refunds||[],fetched);
+    let accessRevoked=!!previous?.accessRevoked,reviewRequired=false;
+    if(next.processedMinor===9900&&mode==='live'&&user?.lastPaymentId===paymentReference&&!accessRevoked){
+      const current=await POExternalSubscription.findById(user._id).session(session);
+      const legacy=await PORecurring.exists({_id:user._id}).session(session);
+      const otherPayments=await Payment.exists({userId:user._id,status:'COMPLETE',m_payment_id:{$ne:paymentReference}}).session(session);
+      const currentEnd=Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0);
+      if(currentEnd>Date.now()){
+        if(poCanRevokeRefundAccess({mode,user,sub:current,payment,otherPayments,legacy,enabled:poEnv('PAYSTACK_REFUND_REVOKE_FULL')==='true'})){
+          const now=new Date();user.paidUntil=now;user.premiumExpiresAt=now;user.premium=false;user.subscriptionStatus='none';user.trialActive=false;await user.save({session});accessRevoked=true;
+        }else reviewRequired=true;
+      }
+    }
+    if(next.needsAttention)reviewRequired=true;
+    if(previous&&JSON.stringify(previous.refunds.map(r=>({id:r.id,amountMinor:r.amountMinor,status:r.status})))===JSON.stringify(next.refunds)&&accessRevoked===previous.accessRevoked&&reviewRequired===previous.reviewRequired){outcome='duplicate_ignored';return;}
+    const record={...next,mode,userId:payment.userId,transactionId,accessRevoked,reviewRequired};
+    await PORefundState.updateOne({_id:paymentReference},{$set:record},{upsert:true,session});
+    const notices=[];const test=mode==='test'?'Test ':'';
+    if(user?.email&&(next.processedMinor>(previous?.processedMinor||0)||accessRevoked&&!previous?.accessRevoked)){
+      const total=(next.processedMinor/100).toFixed(2);const access=accessRevoked?'Premium access for this fully refunded payment has ended.':reviewRequired?'Your access is under review. Contact support if you have questions.':'No access change has been made by this refund notification.';
+      const body=`Refund processed by Paystack.\nOriginal payment: ${paymentReference}\nTotal refunded: R${total}\n${access}\n${mode==='test'?'Sandbox only. No real money refunded.\n':''}Please allow your bank time to reflect the refund. This is not a tax invoice.`;
+      notices.push({recipient:user.email,subject:`Practice [Online] — ${test}Refund processed`,body:`Hi ${user.firstName||'Learner'},\n\n${body}\n\nKind regards,\nPractice [Online] Team`});
+    }
+    if(SUPPORT_NOTIFICATION_EMAIL&&(reviewRequired||next.processedMinor>(previous?.processedMinor||0)||next.failed&&!previous?.failed))notices.push({recipient:SUPPORT_NOTIFICATION_EMAIL,subject:`Practice [Online] — ${test}Refund update${reviewRequired?' (review required)':''}`,body:`Payment: ${paymentReference}\nTransaction ID: ${transactionId}\nProcessed: R${(next.processedMinor/100).toFixed(2)}\nPending: R${(next.pendingMinor/100).toFixed(2)}\nAccess revoked: ${accessRevoked?'Yes':'No'}\nReview required: ${reviewRequired?'Yes':'No'}`});
+    if(notices.length)await PaymentConfirmationNotice.insertMany(notices,{session,ordered:true});
+    outcome=reviewRequired?'refund_review_required':accessRevoked?'refund_access_revoked':'refund_synchronized';
+  });return outcome;}finally{await session.endSession();}
+}
+
 function poVerifyWebhookSignature(req,mode) {
   const raw=req.poPaystackRaw;if(!Buffer.isBuffer(raw))return false;
   const signingSecret=poEnv(mode==='live'?'PAYSTACK_LIVE_WEBHOOK_SECRET':'PAYSTACK_TEST_WEBHOOK_SECRET');
@@ -8674,7 +8757,7 @@ const poPaystackWebhook = mode => async(req,res)=>{
   if(!poPaystackConfigured(mode)||(mode==='live'&&!/^whsec_/.test(poEnv('PAYSTACK_LIVE_WEBHOOK_SECRET'))))return res.sendStatus(503);
   if(!poVerifyWebhookSignature(req,mode))return res.sendStatus(401);
   const d=req.body?.data||{},event=req.body?.event;
-  const eventName=['charge.success','subscription.create','invoice.update','subscription.not_renew','subscription.disable','invoice.create','invoice.payment_failed','subscription.expiring_cards'].includes(event)?event:'other';
+  const eventName=[...poRefundEvents,'charge.success','subscription.create','invoice.update','subscription.not_renew','subscription.disable','invoice.create','invoice.payment_failed','subscription.expiring_cards'].includes(event)?event:'other';
   const rawTransactionId=event==='charge.success'?d.id:event==='invoice.update'?d.transaction?.id:null;
   const transactionId=/^[0-9]{1,20}$/.test(String(rawTransactionId??''))?String(rawTransactionId):null;
   const logContext={mode,event:eventName,transactionId};
@@ -8688,6 +8771,7 @@ const poPaystackWebhook = mode => async(req,res)=>{
       if(pending.length===1)outcome=await poPSInitial(pending[0].reference,mode);
     }
     if(event==='invoice.payment_failed')outcome=await poPSFailedRenewal(d,mode);
+    if(poRefundEvents.includes(event))outcome=await poPSRefund(d,mode);
     if(event==='invoice.update'&&d.paid===true&&d.status==='success'){
       const sub=await POExternalSubscription.findOne({provider:'paystack',reference:poPSReferenceFilter(mode),subscriptionCode:d.subscription?.subscription_code||''}).select('+authorizationCode');
       if(sub){const t=await poPSVerify(d.transaction?.reference,mode);if(!poPSMatch(sub,t))throw Error('Renewal customer mismatch');const ps=await poPS('/subscription/'+encodeURIComponent(sub.subscriptionCode),'GET',undefined,mode);if(ps.domain!==mode||ps.subscription_code!==sub.subscriptionCode||ps.plan?.plan_code!==sub.planCode||Number(ps.amount)!==9900)throw Error('Renewal subscription mismatch');outcome=await poCreditExternal({sub,ref:t.reference,receipt:poPSReceipt(mode,t.id),paidAt:t.paid_at,ps,initial:false});}
@@ -8882,7 +8966,8 @@ app.get("/api/subscriptions/me", authRequired, async (req, res) => {
     const latest = await Payment.findOne({userId:user._id,status:"COMPLETE"}).sort({updatedAt:-1,_id:-1}).select("amount m_payment_id updatedAt createdAt").lean();
     const initialPayment = recurring?.reference ? await Payment.findOne({userId:user._id,m_payment_id:recurring.reference,status:"COMPLETE"}).select("updatedAt createdAt").lean() : null;
     const subscriptionStartedAt = recurring?.startedAt || initialPayment?.updatedAt || null;
-    return res.json({subscriptionStartedAt,plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trial?new Date(trialEnd):latest&&Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)>0?new Date(Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, paymentProvider:latest?poProviderLabel(latest.m_payment_id):null, billingMode:poPSMode(external?.reference)||(recurring?'test':null), automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:poTestReference(latest.m_payment_id),provider:poProviderLabel(latest.m_payment_id)}:null});
+    const latestRefund=latest?await PORefundState.findOne({_id:latest.m_payment_id,userId:user._id}).lean():null;
+    return res.json({subscriptionStartedAt,plan:active?"Premium":trial?"Free Trial":"No active plan", status:active||trial?"Active":"Expired", expiresAt:active?new Date(paidEnd):trial?new Date(trialEnd):latest&&Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)>0?new Date(Math.max(Date.parse(user.paidUntil)||0,Date.parse(user.premiumExpiresAt)||0)):trialEnd?new Date(trialEnd):null, trialStartedAt:user.trialStartDate||null, lastActivationAt:user.premiumActivatedAt||null, daysRemaining:active?Math.ceil((paidEnd-now)/86400000):trial?Math.ceil((trialEnd-now)/86400000):0, monthlyPrice:PO_PRICE, paymentProvider:latest?poProviderLabel(latest.m_payment_id):null, billingMode:poPSMode(external?.reference)||(recurring?'test':null), automaticRenewal:recurring?.state==="active", renewalState:recurring?.state||"none", nextExpectedAt:recurring?.state==="active"?recurring.nextExpectedAt:null, lastPayment:latest?{amount:latest.amount, reference:latest.m_payment_id, recordedAt:latest.updatedAt||latest.createdAt||null, sandbox:poTestReference(latest.m_payment_id),provider:poProviderLabel(latest.m_payment_id),refund:poRefundView(latestRefund)}:null});
   } catch(e) { console.error("Subscription lookup failed",e.message); return res.status(500).json({message:"Could not load subscription details."}); }
 });
 app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
@@ -8894,7 +8979,9 @@ app.get("/api/subscriptions/payments", authRequired, async (req,res) => {
     if (!Number.isSafeInteger(page)||page<1||page>10000) return res.status(400).json({message:"Invalid page."});
     const limit=20;
     const rows=await Payment.find({userId:user._id}).sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit+1).select("m_payment_id amount status createdAt updatedAt").lean();
-    return res.json({page,hasMore:rows.length>limit,payments:rows.slice(0,limit).map(r=>({reference:r.m_payment_id||"",amount:Number.isFinite(Number(r.amount))?Number(r.amount):null,status:r.status||"UNKNOWN",createdAt:r.createdAt||null,recordedAt:r.updatedAt||r.createdAt||null,mode:poPSMode(r.m_payment_id)||(poTestReference(r.m_payment_id)?'test':'legacy'),sandbox:poTestReference(r.m_payment_id),provider:poProviderLabel(r.m_payment_id)}))});
+    const refundRows=await PORefundState.find({userId:user._id,_id:{$in:rows.slice(0,limit).map(r=>r.m_payment_id)}}).lean();
+    const refundsByRef=new Map(refundRows.map(r=>[r._id,r]));
+    return res.json({page,hasMore:rows.length>limit,payments:rows.slice(0,limit).map(r=>({reference:r.m_payment_id||"",amount:Number.isFinite(Number(r.amount))?Number(r.amount):null,status:r.status||"UNKNOWN",createdAt:r.createdAt||null,recordedAt:r.updatedAt||r.createdAt||null,mode:poPSMode(r.m_payment_id)||(poTestReference(r.m_payment_id)?'test':'legacy'),sandbox:poTestReference(r.m_payment_id),provider:poProviderLabel(r.m_payment_id),refund:poRefundView(refundsByRef.get(r.m_payment_id))}))});
   } catch(e) {console.error("Payment history lookup failed",e.message);return res.status(500).json({message:"Could not load payment history."});}
 });
 
@@ -9680,6 +9767,8 @@ mongoose
       console.error("Initial quiz reminder scheduler check failed:", error.message);
     });
 
+    await PORefundState.createCollection();
+    await PORefundState.init();
     await PaymentConfirmationNotice.createCollection();
     await PaymentConfirmationNotice.init();
     const checkPaymentNotices = () => deliverDeletionNotices(PaymentConfirmationNotice).catch(error => console.error("Payment confirmation email worker failed", error.message));
