@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 // models/Quiz.js
 
 import mongoose from "mongoose";
@@ -285,7 +289,7 @@ required: true, },
 }, { _id: false, } );
 
 const QuizSchema = new mongoose.Schema( { assessmentCode: { type:
-String, default: undefined, trim: true, uppercase: true, index: true, },
+String, default: undefined, trim: true, uppercase: true, },
 
     grade: {
       type: Number,
