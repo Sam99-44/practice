@@ -634,7 +634,7 @@ function billing(section,page){
 }
 function openCheckout(url){
   const u=new URL(url);
-  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hostname!=='checkout.paystack.com')throw Error('Invalid test checkout');
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hostname!=='checkout.paystack.com')throw Error('Invalid checkout');
   if(embedded())window.top.location.assign(u.href);else location.assign(u.href);
 }
 function render(){
@@ -646,6 +646,7 @@ function render(){
   if(available?.blocked){btn.disabled=false;btn.textContent='Manage subscription';return;}
   btn.disabled=available?.paystack!==true;btn.textContent='Subscribe with Paystack';
   security.hidden=btn.disabled;description.hidden=btn.disabled;
+ if(!btn.disabled)description.textContent=available?.mode==='live'?'R99 monthly. Renews automatically until cancelled.':'Test payment. No real money will be charged.';
 }
 async function refresh(){
   if(!token){render();return;}
@@ -653,7 +654,8 @@ async function refresh(){
     const r=await fetch(api+'/api/payment-gateways',{headers,cache:'no-store'});
     if(!r.ok)throw Error('Payment options are unavailable.');
     available=await r.json();
-    if(!available.paystack&&!available.active&&!available.blocked&&!returned)say('Test payments are not enabled for this account.');
+    if(available.message&&!returned)say(available.message);
+    else if(!available.paystack&&!available.active&&!available.blocked&&!returned)say('Payments are not enabled for this account.');
   }catch(e){available=null;say(e.message);}
   render();
 }
@@ -665,12 +667,12 @@ async function reconcile(ref,allowResume){
     if(!r.ok)throw Error(d.message||'Payment not yet verified. Contact support before paying again.');
     if(d.status==='COMPLETE'){
       localStorage.removeItem('me_cache');
-      say('Test payment verified. Check My Subscription for your current access.');
+      say((/^PO-PS-LIVE-/.test(ref)?'Payment verified.':'Test payment verified.')+' Check My Subscription for your current access.');
       await refresh();
       return;
     }
     say(d.message||'Payment not yet verified. Please check again before paying.');
-    if(allowResume&&d.resumeUrl&&confirm('Resume the same Paystack test checkout? No new payment reference will be created.')){
+    if(allowResume&&d.resumeUrl&&confirm(/^PO-PS-LIVE-/.test(ref)?'Resume the same R99 monthly checkout? This is a real payment. No new payment reference will be created.':'Resume the same Paystack test checkout? No new payment reference will be created.')){
       openCheckout(d.resumeUrl);
     }
   }catch(e){say(e.message||'Payment could not be verified. Contact support before paying again.');}
@@ -683,10 +685,11 @@ btn.addEventListener('click',async()=>{
   if(available?.pendingReference){await reconcile(available.pendingReference,true);return;}
   if(available?.blocked){billing('my-subscription','my-subscription.html');return;}
   if(available?.paystack!==true)return;
-  if(!confirm('Start a test card subscription for R99? No real money is charged in Paystack test mode. The billing interval is determined by the configured test plan.'))return;
+  const mode=available.mode==='live'?'live':'test';
+  if(!confirm(mode==='live'?'Subscribe for R99.00 now and R99.00 monthly until cancelled? This is a real payment.':'Start a test card subscription for R99? No real money is charged in Paystack test mode. The billing interval is determined by the configured test plan.'))return;
   busy=true;say('');render();
   try{
-    const r=await fetch(api+'/api/payment-gateways/initiate',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({provider:'paystack',consent:true})});
+    const r=await fetch(api+'/api/payment-gateways/initiate',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({provider:'paystack',consent:true,paymentMode:mode})});
     const d=await r.json();
     if(!r.ok)throw Error(d.message||'Payment unavailable');
     openCheckout(d.url);
@@ -696,13 +699,13 @@ async function check(){
   if(!returned)return;
   busy=true;render();say('Checking payment. Please do not pay again.');
   const ref=q.get('id');
-  if(!/^PO-PS-TEST-[a-f0-9]{32}$/.test(ref)){busy=false;say('This payment reference is not available for verification. Contact support.');render();return;}
+  if(!/^PO-PS-(?:TEST|LIVE)-[a-f0-9]{32}$/.test(ref)){busy=false;say('This payment reference is not available for verification. Contact support.');render();return;}
   for(let i=0;i<5;i++){
     try{
       const r=await fetch(api+'/api/payment-gateways/status/'+encodeURIComponent(ref),{headers,cache:'no-store'});
       const d=await r.json();
       if(r.ok&&d.status==='COMPLETE'){
-        localStorage.removeItem('me_cache');busy=false;say('Test payment verified. Check My Subscription for your current access.');await refresh();return;
+        localStorage.removeItem('me_cache');busy=false;say((/^PO-PS-LIVE-/.test(ref)?'Payment verified.':'Test payment verified.')+' Check My Subscription for your current access.');await refresh();return;
       }
       if(r.status===404)break;
     }catch{}
