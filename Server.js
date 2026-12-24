@@ -22,10 +22,6 @@
 
 
 
-
-
-
-
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -55,7 +51,6 @@ import Payment from "./models/Payment.js";
 import accessRoutes from "./routes/access.js";
 import opportunitiesRoutes from "./routes/opportunities.js";
 import paymentRoutes from "./routes/payments.js";
-import manualPaymentsRoutes from "./routes/manualPayments.js";
 import enrollmentRoutes from "./routes/enrollments.js";
 import { addDays } from "./utils/access.js";
 import employeesRoutes from "./routes/employees.js";
@@ -361,7 +356,8 @@ const uploadsRoot = path.join(__dirname, "uploads");
 const profileUploadDir = path.join(uploadsRoot, "profile");
 fs.mkdirSync(profileUploadDir, { recursive: true });
 
-app.use("/uploads", express.static(uploadsRoot));
+// Only profile images are public. Historical payment proofs must not be served.
+app.use("/uploads/profile", express.static(profileUploadDir));
 
 /* ------------------ BREVO ------------------ */
 const BREVO_API_KEY = (process.env.BREVO_API_KEY || "").trim();
@@ -2059,8 +2055,13 @@ app.get("/api/schools", async (req, res) => {
 
 
 /* ------------------ TEST EMAIL ------------------ */
-app.get("/test-email", async (req, res) => {
-  const to = String(req.query.to || "practiceallonline@gmail.com").trim();
+app.get("/test-email", (req, res) => res.sendStatus(404));
+app.post("/test-email", (req, res, next) => {
+  if (process.env.ENABLE_TEST_EMAIL_ROUTE !== "true") return res.sendStatus(404);
+  next();
+}, authRequired, privilegedStaffOnly, async (req, res) => {
+  const to = String(SUPPORT_NOTIFICATION_EMAIL || "").trim();
+  if (!to) return res.status(503).json({ message: "Support email is not configured." });
   try {
     await sendEmail({
       to,
@@ -2068,10 +2069,10 @@ app.get("/test-email", async (req, res) => {
       text: "Email sending works.",
       html: "<strong>Email sending works.</strong>",
     });
-    res.send("Email sent successfully to " + to);
-  } catch (err) {
-    console.error("Brevo test email failed:", err.message);
-    res.status(500).send("Email failed: " + err.message);
+    res.json({ message: "Test email sent to the configured support address." });
+  } catch {
+    console.error("Brevo test email failed");
+    res.status(500).json({ message: "Test email could not be sent." });
   }
 });
 
@@ -2097,6 +2098,12 @@ async function authRequired(req, res, next) {
     console.error("Authentication lookup failed", error.message);
     return res.status(503).json({ message: "Authentication temporarily unavailable." });
   }
+}
+
+function privilegedStaffOnly(req, res, next) {
+  res.set("Cache-Control", "no-store");
+  if (!isPrivilegedRole(req.user?.role)) return res.status(403).json({ message: "Admin/tester only." });
+  return next();
 }
 
 async function adminOnly(req, res, next) {
@@ -2159,6 +2166,7 @@ async function quizManagerOnly(req, res, next) {
 app.get(
   "/api/finance/potential-clients",
   authRequired,
+  privilegedStaffOnly,
   async (req, res) => {
     try {
       const users = await User.find({
@@ -2309,7 +2317,7 @@ app.get("/api/admin/jobs/unattempted-quiz-reminders/status", authRequired, admin
 
 /* ------------------ LEARNER RESULTS ------------------ */
 
-app.get("/api/admin/learner-results", authRequired, async (req, res) => {
+app.get("/api/admin/learner-results", authRequired, privilegedStaffOnly, async (req, res) => {
   try {
     const results = await Result.find({})
       .populate(
@@ -8432,7 +8440,8 @@ const poRenewalTestEnabled = () => poPaystackConfigured() && poEnv('PAYSTACK_REN
 const poHourlyLearner = user => poRenewalTestEnabled() && !!user && user.role === 'learner' && ['learner','practice'].includes(user.accountType) && user.emailVerified === true && String(user.email).toLowerCase() === poRenewalTestEmail();
 const poGatewayLearner = (user, provider) => poLearnerTest(user) || (provider === 'paystack' && poHourlyLearner(user));
 const poOzowConfigured = () => poEnv('OZOW_TEST_MODE') === 'true' && poEnv('OZOW_STAGING_CONFIRMED') === 'true' && ['OZOW_API_KEY','OZOW_PRIVATE_KEY','OZOW_SITE_CODE'].every(k => !!poEnv(k));
-const poGatewayEnabled = provider => !!APP_URL && !!API_URL && !!poTestEmail() && (provider === 'paystack' ? poPaystackConfigured() && poEnv('PAYSTACK_ENABLED') === 'true' : provider === 'ozow' && poOzowConfigured() && poEnv('OZOW_ENABLED') === 'true');
+// Paystack is the only provider for NEW checkouts. Historical provider records are retained.
+const poGatewayEnabled = provider => provider === 'paystack' && !!APP_URL && !!API_URL && !!poTestEmail() && poPaystackConfigured() && poEnv('PAYSTACK_ENABLED') === 'true';
 const POExternalSubscription = mongoose.models.POExternalSubscription || mongoose.model('POExternalSubscription',new mongoose.Schema({
   _id:mongoose.Schema.Types.ObjectId, provider:{type:String,enum:['paystack','ozow'],required:true}, reference:{type:String,required:true}, email:String,
   state:{type:String,enum:['pending','active','paid','cancelled'],default:'pending'}, planCode:String, planId:Number, planInterval:String,
@@ -8491,7 +8500,12 @@ app.get('/api/payment-gateways',authRequired,async(req,res)=>{
     testEmailMatches: !!u && !!poTestEmail() && String(u.email).toLowerCase() === poTestEmail(),
     paystackAvailable: poGatewayLearner(u,'paystack') && poGatewayEnabled('paystack')
   }));
-  const s=await POExternalSubscription.findById(req.user.userId).lean();const old=await PORecurring.findById(req.user.userId).lean();const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();return res.json({paystack:poGatewayLearner(u,'paystack')&&poGatewayEnabled('paystack'),ozow:poLearnerTest(u)&&poGatewayEnabled('ozow'),test:true,active,blocked:!!(s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled')});}catch{res.status(500).json({message:'Could not check payment options.'});}
+  const s=await POExternalSubscription.findById(req.user.userId).lean();
+  const old=await PORecurring.findById(req.user.userId).lean();
+  const active=!!u&&Math.max(Date.parse(u.paidUntil)||0,Date.parse(u.premiumExpiresAt)||0)>Date.now();
+  const paystack=poGatewayLearner(u,'paystack')&&poGatewayEnabled('paystack');
+  const pendingReference=!active&&paystack&&s?.provider==='paystack'&&s.state==='pending'&&/^PO-PS-TEST-[a-f0-9]{32}$/.test(s.reference)&&String(s.email).toLowerCase()===String(u.email).toLowerCase()?s.reference:null;
+  return res.json({paystack,ozow:false,test:true,active,pendingReference,blocked:!!(s&&['pending','active'].includes(s.state)||old&&old.state!=='cancelled')});}catch{res.status(500).json({message:'Could not check payment options.'});}
 });
 app.post('/api/payment-gateways/initiate',authRequired,async(req,res)=>{
   const provider=req.body?.provider;if(!['paystack','ozow'].includes(provider)||!poGatewayEnabled(provider))return res.status(503).json({message:'This test payment method is not enabled.'});
@@ -8665,8 +8679,27 @@ app.post('/api/payment-gateways/reconcile/:id',authRequired,async(req,res)=>{
     const payment=await Payment.findOne({m_payment_id:ref,userId:user._id}).lean();
     if(!payment)return res.sendStatus(404);
     if(payment.status==='COMPLETE')return res.json({status:'COMPLETE'});
-    const sub=await POExternalSubscription.findOne({_id:user._id,reference:ref,provider:'paystack',state:'pending'}).lean();
-    if(!sub||payment.status!=='PENDING'||Number(payment.amount)!==9900/100)return res.status(409).json({message:'This payment requires support review.'});
+    const sub=await POExternalSubscription.findOne({_id:user._id,reference:ref,provider:'paystack',state:'pending'}).select('+checkoutUrl').lean();
+    if(!sub||payment.status!=='PENDING'||Number(payment.amount)!==9900/100||String(sub.email).toLowerCase()!==String(user.email).toLowerCase())return res.status(409).json({message:'This payment requires support review.'});
+    const transaction=await poPS('/transaction/verify/'+encodeURIComponent(ref));
+    if(transaction.reference!==ref||transaction.domain!=='test'||Number(transaction.amount)!==9900||transaction.currency!=='ZAR'||String(transaction.customer?.email||'').toLowerCase()!==String(user.email).toLowerCase())return res.status(409).json({message:'The existing checkout could not be matched to your account. Contact support.'});
+    if(transaction.status!=='success'){
+      // A failed/abandoned checkout may be resumed ONLY via the same stored Paystack URL.
+      // Never create a replacement reference while an old checkout can still settle.
+      const resumable=['failed','abandoned'].includes(transaction.status);
+      const currentPayment=await Payment.findOne({m_payment_id:ref,userId:user._id}).lean();
+      if(currentPayment?.status==='COMPLETE')return res.json({status:'COMPLETE'});
+      const currentSub=await POExternalSubscription.findOne({_id:user._id,reference:ref,provider:'paystack',state:'pending'}).select('+checkoutUrl').lean();
+      if(!currentSub||currentPayment?.status!=='PENDING')return res.status(409).json({message:'Your payment status changed. Refresh My Subscription before paying again.'});
+      let resumeUrl=null;
+      if(resumable&&currentSub.checkoutUrl&&poGatewayEnabled('paystack')){
+        try{resumeUrl=poSafeCheckout(currentSub.checkoutUrl,'paystack');}catch{}
+      }
+      const message=resumable
+        ? (resumeUrl?'The previous checkout was unsuccessful or unfinished. You can try the same checkout again.':'The previous checkout was unsuccessful or unfinished. Contact support before making a new payment.')
+        : 'Your payment has not been confirmed. Please wait or contact support before paying again.';
+      return res.json({status:'PENDING',providerStatus:transaction.status,resumeUrl,message});
+    }
     await poPSInitial(ref);
     const confirmed=await Payment.findOne({m_payment_id:ref,userId:user._id}).lean();
     return res.json({status:confirmed?.status||'PENDING'});
@@ -8724,7 +8757,7 @@ app.post("/api/subscriptions/cancel-renewal",authRequired,async(req,res)=>{
     return res.json({message:"Automatic renewal cancelled. Your existing paid access remains available until its expiry date."});
   }catch(e){console.warn("PayFast sandbox cancellation not confirmed");return res.status(502).json({message:"Cancellation could not be confirmed. Contact support and check the PayFast Sandbox dashboard before retrying."});}
 });
-app.post("/api/payfast/initiate", authRequired, (req,res)=>res.status(410).json({message:"PayFast checkout has been retired. Choose Paystack or Ozow."}));
+app.post("/api/payfast/initiate", authRequired, (req,res)=>res.status(410).json({message:"PayFast checkout has been retired. Choose Paystack."}));
 app.post("/api/payfast/itn", async (req,res) => {
   const reject = (reason, status = 400) => {
     console.warn("PayFast ITN rejected:", reason);
@@ -9429,10 +9462,12 @@ app.get("/api/announcements/:id/responses", authRequired, announcementManagerOnl
 
 
 /* ------------------ ACCESS + PAYMENT ROUTES ------------------ */
+// Legacy client-side activation must never grant access.
+app.post(["/api/access/activate-paid-access", "/api/payments/activate-paid-access"], (_req, res) => res.status(403).json({message: "Direct paid access activation is disabled. Paid access requires a verified payment."}));
 app.use("/api/access", accessRoutes);
 app.use("/api/employees", employeesRoutes);
 app.use("/api/tutors", tutorRoutes);
-app.use("/api/manual-payments", manualPaymentsRoutes);
+app.use("/api/manual-payments", (_req, res) => res.status(410).json({message: "Manual payments have been retired. Subscribe with Paystack."}));
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/opportunities", opportunitiesRoutes);
 app.use("/api/support", supportRoutes);
