@@ -618,28 +618,6 @@ html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.p
 html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
 </style>
 <link rel="stylesheet" href="learner-navigation.css">
-<style id="po-retry-button">
-.results-main a.iconActionBtn.retryBtn{
-  display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  box-sizing:border-box;min-width:78px;min-height:30px;padding:5px 10px;
-  border:1px solid #1b1648;border-radius:4px;background:#1b1648;
-  color:#fff!important;text-decoration:none!important;white-space:nowrap;
-  font:500 12px/1.4 Inter,Arial,sans-serif!important;
-  cursor:pointer;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease;
-}
-.results-main a.iconActionBtn.retryBtn img{
-  display:block;width:15px;height:15px;flex:0 0 15px;
-  object-fit:contain;filter:brightness(0) invert(1);
-}
-.results-main a.iconActionBtn.retryBtn:hover{
-  background:#30275f;border-color:#30275f;color:#fff!important;
-}
-.results-main a.iconActionBtn.retryBtn:active{background:#141137;border-color:#141137}
-.results-main a.iconActionBtn.retryBtn:focus-visible{
-  outline:2px solid #3563a6!important;outline-offset:2px;
-}
-@media(prefers-reduced-motion:reduce){.results-main a.iconActionBtn.retryBtn{transition:none}}
-</style>
 </head>
 
 <body>
@@ -727,7 +705,7 @@ html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html 
     <div class="controls">
       <div class="searchWrap">
         <img src="https://res.cloudinary.com/dopoxadlr/image/upload/v1773873674/searchaddress_hae4sp.svg" alt="">
-        <input id="search" placeholder="Search topic or assessment">
+        <input id="search" placeholder="Search topic, assessment or ID">
       </div>
 
       <select id="topicFilter">
@@ -735,11 +713,17 @@ html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html 
       </select>
 
       <select id="periodFilter">
-        <option value="all">All Time</option>
-        <option value="today">Today</option>
-        <option value="week">This Week</option>
-        <option value="month">This Month</option>
-      </select>
+<option value="all">All Time</option>
+<option value="today">Today</option>
+<option value="yesterday">Yesterday</option>
+<option value="tomorrow">Tomorrow</option>
+<option value="last-week">Last Week</option>
+<option value="week">This Week</option>
+<option value="next-week">Next Week</option>
+<option value="last-month">Last Month</option>
+<option value="month">This Month</option>
+<option value="next-month">Next Month</option>
+</select>
     </div>
 
     <div id="tableWrap">
@@ -780,7 +764,6 @@ const API = "https://api.practiceonline.co.za";
 const token = localStorage.getItem("token");
 
 const ICON_EYE = "https://res.cloudinary.com/dopoxadlr/image/upload/v1773884664/eye_wcd3ak.svg";
-const ICON_RETRY = "https://res.cloudinary.com/dopoxadlr/image/upload/v1798235396/reload_l7ywaq.svg";
 
 const topAccountName = document.getElementById("topAccountName");
 const topAccountType = document.getElementById("topAccountType");
@@ -922,31 +905,35 @@ async function loadResults(){
   }
 }
 
-function isWithinPeriod(date, period){
+// Results use South African calendar boundaries (SAST, UTC+02:00).
+function resultWithinCalendarPeriod(value, period, now = new Date()){
   if(period === "all") return true;
+  if(value === null || value === undefined || value === "") return false;
+  const ts = new Date(value).getTime();
+  if(!Number.isFinite(ts)) return false;
+  const offset = 2 * 60 * 60 * 1000;
+  const local = new Date(now.getTime() + offset);
+  const y = local.getUTCFullYear(), m = local.getUTCMonth(), d = local.getUTCDate();
+  const day = local.getUTCDay();
+  const monday = d - ((day + 6) % 7);
+  const boundary = (month, date) => Date.UTC(y, month, date) - offset;
+  const windows = {
+    "yesterday": [boundary(m,d-1),boundary(m,d)],
+    "today": [boundary(m,d),boundary(m,d+1)],
+    "tomorrow": [boundary(m,d+1),boundary(m,d+2)],
+    "last-week": [boundary(m,monday-7),boundary(m,monday)],
+    "week": [boundary(m,monday),boundary(m,monday+7)],
+    "next-week": [boundary(m,monday+7),boundary(m,monday+14)],
+    "last-month": [boundary(m-1,1),boundary(m,1)],
+    "month": [boundary(m,1),boundary(m+1,1)],
+    "next-month": [boundary(m+1,1),boundary(m+2,1)]
+  };
+  const bounds = windows[period];
+  return !!bounds && ts >= bounds[0] && ts < bounds[1];
+}
 
-  const d = new Date(date);
-  const now = new Date();
-
-  if(Number.isNaN(d.getTime())) return false;
-
-  if(period === "today"){
-    return d.toDateString() === now.toDateString();
-  }
-
-  if(period === "week"){
-    const weekAgo = new Date();
-    weekAgo.setDate(now.getDate() - 7);
-    return d >= weekAgo;
-  }
-
-  if(period === "month"){
-    const monthAgo = new Date();
-    monthAgo.setMonth(now.getMonth() - 1);
-    return d >= monthAgo;
-  }
-
-  return true;
+function isWithinPeriod(date, period){
+  return resultWithinCalendarPeriod(date, period);
 }
 
 function buildTopics(){
@@ -955,6 +942,19 @@ function buildTopics(){
   document.getElementById("topicFilter").innerHTML =
     `<option value="all">All Topics</option>` +
     topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+}
+
+function resultAssessmentId(r){
+  return String(r?.assessmentCode || r?.quizId?.assessmentCode || "").trim();
+}
+function resultTimeTaken(r){
+  const value = r?.timeTakenSeconds;
+  if(value === null || value === undefined || value === "") return "—";
+  const seconds = Number(value);
+  if(!Number.isFinite(seconds) || seconds < 0) return "—";
+  const n = Math.round(seconds);
+  const h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = n % 60;
+  return [h ? h + " h" : "", m || h ? m + " min" : "", s + " sec"].filter(Boolean).join(" ");
 }
 
 function apply(){
@@ -966,9 +966,9 @@ function apply(){
     const title = String(r.title || "").toLowerCase();
     const resultTopic = String(r.topic || "General");
     return (
-      (!q || title.includes(q) || resultTopic.toLowerCase().includes(q)) &&
+      (!q || title.includes(q) || resultTopic.toLowerCase().includes(q) || resultAssessmentId(r).toLowerCase().includes(q)) &&
       (topic === "all" || resultTopic === topic) &&
-      isWithinPeriod(r.createdAt, period)
+      isWithinPeriod(r.attemptedAt || r.submittedAt || r.createdAt, period)
     );
   });
 
@@ -993,12 +993,14 @@ function render(data){
             <th>Date</th>
             <th>Topic</th>
             <th>Assessment</th>
+            <th>Assessment ID</th>
             <th>Mark</th>
             <th>%</th>
+            <th>Time taken</th>
             <th>Position</th>
             <th>Status</th>
             <th>Solution</th>
-            <th>Retry</th>
+
           </tr>
         </thead>
         <tbody>
@@ -1006,11 +1008,13 @@ function render(data){
             const percent = Math.round(Number(r.percent) || 0);
             return `
             <tr>
-              <td>${escapeHtml(formatDateTime(r.createdAt))}</td>
+              <td>${escapeHtml(formatDateTime(r.attemptedAt || r.submittedAt || r.createdAt))}</td>
               <td>${escapeHtml(r.topic || "")}</td>
               <td>${escapeHtml(r.title || "")}</td>
+              <td class="assessmentIdText">${escapeHtml(resultAssessmentId(r) || "—")}</td>
               <td class="markText">${escapeHtml(`${r.score || 0}/${r.total || 0}`)}</td>
               <td class="percentText">${percent}%</td>
+              <td class="durationText">${escapeHtml(resultTimeTaken(r))}</td>
               <td class="positionText">#${r.rank || "-"}</td>
               <td class="status">${percent >= 50 ? "Pass" : "Fail"}</td>
               <td>
@@ -1019,12 +1023,6 @@ function render(data){
                   <img src="${ICON_EYE}" alt="Solution">
                   Solution
                 </span>
-              </td>
-              <td>
-                <a class="iconActionBtn retryBtn" href="attempt.html?quizId=${encodeURIComponent(r.quizId || "")}">
-                  <img src="${ICON_RETRY}" alt="" aria-hidden="true" width="15" height="15">
-                  <span>Retry</span>
-                </a>
               </td>
             </tr>`;
           }).join("")}
@@ -1037,7 +1035,7 @@ function render(data){
 function formatDateTime(value){
   const d = new Date(value);
   if(Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString();
+  return d.toLocaleString("en-ZA", {timeZone:"Africa/Johannesburg"});
 }
 
 function escapeHtml(str){
@@ -1084,3 +1082,7 @@ loadResults();
 <script src="learner-navigation.js"></script>
 </body>
 </html>
+<style id="po-results-id-duration">
+.results-main td.assessmentIdText,.results-main td.durationText{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.results-main .tableWrap{overflow-x:auto}
+</style>
