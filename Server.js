@@ -1,31 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
@@ -8282,6 +8254,13 @@ app.get("/api/results/my", authRequired, async (req, res) => {
 
     const results = await Result.find({ userId }).sort({ createdAt: -1 });
 
+    // Fetch only the assessment codes for quizzes this learner has attempted.
+    const quizIds = [...new Set(results.map(r => String(r.quizId || "")).filter(Boolean))];
+    const assessmentRows = quizIds.length
+      ? await Quiz.find({ _id: { $in: quizIds } }).select("_id assessmentCode").lean()
+      : [];
+    const assessmentCodes = new Map(assessmentRows.map(q => [String(q._id), String(q.assessmentCode || "")]));
+
     const resultsWithRank = await Promise.all(results.map(async (r) => {
       const all = await Result.find({ quizId: r.quizId }).sort({
         percent: -1,
@@ -8308,6 +8287,7 @@ app.get("/api/results/my", authRequired, async (req, res) => {
 
       return {
         ...r.toObject(),
+        assessmentCode: assessmentCodes.get(String(r.quizId)) || "",
         rank: actualRank,
         totalStudents: all.length
       };
