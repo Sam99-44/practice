@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -446,9 +450,7 @@ th:nth-child(9){
   filter: invert(46%) sepia(83%) saturate(548%) hue-rotate(86deg);
 }
 
-.retryBtn img{
-  filter: invert(28%) sepia(97%) saturate(1784%) hue-rotate(210deg);
-}
+
 
 .iconActionBtn:hover{
   background:#eef2f7;
@@ -616,6 +618,28 @@ html body .sidebar a[href="cancel-subscription.html"] :is(.po-direct-triangle,.p
 html body .sidebar :is(.po-nav-children,.nav-children) .po-direct-triangle,html body .po-attempt-sidebar .po-aside-children .po-attempt-direct{display:none!important;}
 </style>
 <link rel="stylesheet" href="learner-navigation.css">
+<style id="po-retry-button">
+.results-main a.iconActionBtn.retryBtn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  box-sizing:border-box;min-width:78px;min-height:30px;padding:5px 10px;
+  border:1px solid #1b1648;border-radius:4px;background:#1b1648;
+  color:#fff!important;text-decoration:none!important;white-space:nowrap;
+  font:500 12px/1.4 Inter,Arial,sans-serif!important;
+  cursor:pointer;vertical-align:middle;transition:background-color .15s ease,border-color .15s ease;
+}
+.results-main a.iconActionBtn.retryBtn img{
+  display:block;width:15px;height:15px;flex:0 0 15px;
+  object-fit:contain;filter:brightness(0) invert(1);
+}
+.results-main a.iconActionBtn.retryBtn:hover{
+  background:#30275f;border-color:#30275f;color:#fff!important;
+}
+.results-main a.iconActionBtn.retryBtn:active{background:#141137;border-color:#141137}
+.results-main a.iconActionBtn.retryBtn:focus-visible{
+  outline:2px solid #3563a6!important;outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce){.results-main a.iconActionBtn.retryBtn{transition:none}}
+</style>
 </head>
 
 <body>
@@ -756,7 +780,7 @@ const API = "https://api.practiceonline.co.za";
 const token = localStorage.getItem("token");
 
 const ICON_EYE = "https://res.cloudinary.com/dopoxadlr/image/upload/v1773884664/eye_wcd3ak.svg";
-const ICON_RETRY = "https://res.cloudinary.com/dopoxadlr/image/upload/v1773884662/retry_hdbczv.svg";
+const ICON_RETRY = "https://res.cloudinary.com/dopoxadlr/image/upload/v1798235396/reload_l7ywaq.svg";
 
 const topAccountName = document.getElementById("topAccountName");
 const topAccountType = document.getElementById("topAccountType");
@@ -997,11 +1021,10 @@ function render(data){
                 </span>
               </td>
               <td>
-                <span class="iconActionBtn retryBtn"
-                  onclick="location.href='attempt.html?quizId=${encodeURIComponent(r.quizId || "")}'">
-                  <img src="${ICON_RETRY}" alt="Retry">
-                  Retry
-                </span>
+                <a class="iconActionBtn retryBtn" href="attempt.html?quizId=${encodeURIComponent(r.quizId || "")}">
+                  <img src="${ICON_RETRY}" alt="" aria-hidden="true" width="15" height="15">
+                  <span>Retry</span>
+                </a>
               </td>
             </tr>`;
           }).join("")}
